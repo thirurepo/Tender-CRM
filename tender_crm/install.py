@@ -14,6 +14,7 @@ from tender_crm.seed import seed_all, seed_territory_countries
 from tender_crm.setup import (
     configure_erpnext_integration,
     configure_ticket_email_intake,
+    ensure_client_follow_up_fields,
     ensure_client_form_scripts,
     ensure_client_import_fields,
     ensure_client_lead_fields,
@@ -21,6 +22,7 @@ from tender_crm.setup import (
     ensure_contact_import_fields,
     ensure_deal_deactivation_field,
     ensure_disabled_flag_fields,
+    ensure_follow_up_side_panels,
     ensure_form_scripts,
     ensure_lead_follow_up_fields,
     ensure_lead_follow_up_side_panel,
@@ -33,6 +35,7 @@ from tender_crm.setup import (
     ensure_territory_geo_fields,
     ensure_territory_geo_form_scripts,
     ensure_ticket_side_panel_layouts,
+    seed_client_status_tracking,
     seed_settings,
     seed_ticket_settings,
 )
@@ -92,5 +95,11 @@ def after_install():
     # it is called anyway so both paths run the same functions.
     ensure_lead_follow_up_fields()
     ensure_lead_follow_up_side_panel()
+    # Follow-ups dashboard. The side panel step is a no-op on a fresh site for the
+    # same reason as the one above; seed_client_status_tracking stays pending
+    # until the legacy import has created the client statuses it ticks.
+    ensure_client_follow_up_fields()
+    ensure_follow_up_side_panels()
+    seed_client_status_tracking()
 
     frappe.db.commit()

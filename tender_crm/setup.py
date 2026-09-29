@@ -156,15 +156,93 @@ LEAD_FOLLOW_UP_FIELDS = [
         "insert_after": "tsi_next_follow_up",
         "description": "What the next follow-up is about.",
     },
+    # Added after the two above shipped, for the Follow-ups dashboard
+    # (api/follow_up_dashboard.py). Empty means "the lead owner": it is only set
+    # to hand one follow-up to someone else without reassigning the lead.
+    {
+        "dt": "CRM Lead",
+        "fieldname": "tsi_follow_up_owner",
+        "label": "Follow-up Owner",
+        "fieldtype": "Link",
+        "options": "User",
+        "no_copy": 1,
+        "insert_after": "tsi_follow_up_note",
+        "description": "Who does the next follow-up. Leave empty for the lead owner.",
+    },
+]
+
+# The same three fields on clients. CRM Organization has no follow-up concept
+# upstream either, and none of its 724 imported rows carries a comment, so
+# without these a client can only ever be forgotten silently. Empty owner means
+# the account owner (tsi_account_owner).
+CLIENT_FOLLOW_UP_FIELDS = [
+    {
+        "dt": "CRM Organization",
+        "fieldname": "tsi_next_follow_up",
+        "label": "Next Follow-up",
+        "fieldtype": "Date",
+        "search_index": 1,
+        "no_copy": 1,
+        "insert_after": "tsi_client_status",
+        "description": "When this client should next be contacted. Drives the Follow-ups dashboard.",
+    },
+    {
+        "dt": "CRM Organization",
+        "fieldname": "tsi_follow_up_note",
+        "label": "Follow-up Note",
+        "fieldtype": "Small Text",
+        "no_copy": 1,
+        "insert_after": "tsi_next_follow_up",
+        "description": "What the next follow-up is about.",
+    },
+    {
+        "dt": "CRM Organization",
+        "fieldname": "tsi_follow_up_owner",
+        "label": "Follow-up Owner",
+        "fieldtype": "Link",
+        "options": "User",
+        "no_copy": 1,
+        "insert_after": "tsi_follow_up_note",
+        "description": "Who does the next follow-up. Leave empty for the account owner.",
+    },
 ]
 
 LEAD_FOLLOW_UP_SIDE_PANEL_FIELDS = [f["fieldname"] for f in LEAD_FOLLOW_UP_FIELDS]
 LEAD_FOLLOW_UP_SIDE_PANEL_APPLIED_FLAG = "tender_crm_lead_follow_up_side_panel_applied"
+# Its own flag: LEAD_FOLLOW_UP_SIDE_PANEL_APPLIED_FLAG was already set on sites
+# that got the first two fields, so reusing it would never add the owner field.
+LEAD_FOLLOW_UP_OWNER_SIDE_PANEL_APPLIED_FLAG = "tender_crm_lead_follow_up_owner_side_panel_applied"
+CLIENT_FOLLOW_UP_SIDE_PANEL_FIELDS = [f["fieldname"] for f in CLIENT_FOLLOW_UP_FIELDS]
+CLIENT_FOLLOW_UP_SIDE_PANEL_APPLIED_FLAG = "tender_crm_client_follow_up_side_panel_applied"
+
+# Client statuses whose clients the team is actively working or needs to rescue
+# — the ones where a missing or overdue follow-up means someone is being
+# forgotten. Inactive, Lost, Cold and "Client requests stop work" are left out.
+# These are the legacy CRM's status names (legacy_masters.py), so on a site
+# without the legacy import none of them exist; see seed_client_status_tracking.
+TRACKED_CLIENT_STATUSES = [
+    "Active Client",
+    "New client - active",
+    "New client - no work done yet",
+    "Cool Client",
+    "Billing Problem - Stop Work",
+]
+CLIENT_STATUS_TRACKING_APPLIED_FLAG = "tender_crm_client_status_tracking_applied"
 
 
 def ensure_lead_follow_up_fields():
-    """Create CRM Lead's Next Follow-up fields (see LEAD_FOLLOW_UP_FIELDS)."""
-    for spec in LEAD_FOLLOW_UP_FIELDS:
+    """Create CRM Lead's follow-up fields (see LEAD_FOLLOW_UP_FIELDS)."""
+    _ensure_custom_fields(LEAD_FOLLOW_UP_FIELDS)
+
+
+def ensure_client_follow_up_fields():
+    """Create CRM Organization's follow-up fields (see CLIENT_FOLLOW_UP_FIELDS)."""
+    _ensure_custom_fields(CLIENT_FOLLOW_UP_FIELDS)
+
+
+def _ensure_custom_fields(specs):
+    """Create each Custom Field in `specs` that does not exist yet, per field."""
+    for spec in specs:
         if not frappe.db.exists("DocType", spec["dt"]):
             continue
         if frappe.db.exists("Custom Field", f"{spec['dt']}-{spec['fieldname']}"):
@@ -172,6 +250,39 @@ def ensure_lead_follow_up_fields():
         frappe.get_doc({"doctype": "Custom Field", "module": MODULE, **spec}).insert(
             ignore_permissions=True
         )
+
+
+def ensure_follow_up_side_panels():
+    """Put the Follow-up Owner (leads) and all three client fields on existing side panels."""
+    _append_side_panel_fields(
+        "CRM Lead", ["tsi_follow_up_owner"], LEAD_FOLLOW_UP_OWNER_SIDE_PANEL_APPLIED_FLAG
+    )
+    _append_side_panel_fields(
+        "CRM Organization", CLIENT_FOLLOW_UP_SIDE_PANEL_FIELDS, CLIENT_FOLLOW_UP_SIDE_PANEL_APPLIED_FLAG
+    )
+
+
+def seed_client_status_tracking():
+    """Tick Track Follow-ups on TRACKED_CLIENT_STATUSES, once.
+
+    One-shot behind its own flag: the tick is user-editable in desk, and a
+    migrate must not re-tick a status a manager deliberately unticked. The flag
+    is only set once at least one of the statuses exists — the statuses come
+    from the legacy import, not this app, so on a site that has not run it yet
+    this must stay pending rather than burn the flag on nothing.
+    """
+    if frappe.db.get_global(CLIENT_STATUS_TRACKING_APPLIED_FLAG):
+        return
+    if not frappe.get_meta("Tender Client Status").has_field("track_follow_ups"):
+        return
+
+    present = [s for s in TRACKED_CLIENT_STATUSES if frappe.db.exists("Tender Client Status", s)]
+    if not present:
+        return
+
+    for status in present:
+        frappe.db.set_value("Tender Client Status", status, "track_follow_ups", 1)
+    frappe.db.set_global(CLIENT_STATUS_TRACKING_APPLIED_FLAG, "1")
 
 
 def ensure_lead_follow_up_side_panel():
@@ -554,6 +665,7 @@ SIDE_PANEL_LAYOUTS = [
             "tsi_referred_by",
             "tsi_client_since",
             *ORGANIZATION_GEO_SIDE_PANEL_FIELDS,
+            *CLIENT_FOLLOW_UP_SIDE_PANEL_FIELDS,
         ],
     },
 ]

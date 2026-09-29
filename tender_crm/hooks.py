@@ -119,9 +119,11 @@ add_to_apps_screen = [
 # comment_import_schema.py). Same two-path split again: also created by
 # tender_crm.setup.ensure_contact_import_fields / ensure_comment_import_fields.
 #
-# CRM Lead-tsi_next_follow_up / tsi_follow_up_note carry the Leads dashboard's
-# follow-up date (see LEAD_FOLLOW_UP_FIELDS in setup.py); also created by
-# tender_crm.setup.ensure_lead_follow_up_fields for an already-migrated site.
+# CRM Lead-tsi_next_follow_up / tsi_follow_up_note / tsi_follow_up_owner and the
+# same three on CRM Organization carry the follow-up date and owner the Leads and
+# Follow-ups dashboards read (see LEAD_/CLIENT_FOLLOW_UP_FIELDS in setup.py); also
+# created by tender_crm.setup.ensure_lead_follow_up_fields /
+# ensure_client_follow_up_fields for an already-migrated site.
 #
 # Edit fixtures/custom_field.json by hand. Do not run `bench export-fixtures` on
 # this bench — it is known to wipe the sibling app's fixture JSON.
@@ -152,6 +154,10 @@ fixtures = [
             "CRM Lead-tsi_sales_unit",
             "CRM Lead-tsi_next_follow_up",
             "CRM Lead-tsi_follow_up_note",
+            "CRM Lead-tsi_follow_up_owner",
+            "CRM Organization-tsi_next_follow_up",
+            "CRM Organization-tsi_follow_up_note",
+            "CRM Organization-tsi_follow_up_owner",
             "CRM Lead Status-disabled",
             "CRM Lead Source-disabled",
             "CRM Organization-tsi_contact_first_name",

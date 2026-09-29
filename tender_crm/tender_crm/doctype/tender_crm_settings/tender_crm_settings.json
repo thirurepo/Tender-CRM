@@ -22,7 +22,8 @@
   "default_ticket_team",
   "support_email_account",
   "leads_dashboard_section",
-  "lead_neglect_days"
+  "lead_neglect_days",
+  "follow_up_escalation_days"
  ],
  "fields": [
   {
@@ -132,7 +133,7 @@
   {
    "fieldname": "leads_dashboard_section",
    "fieldtype": "Section Break",
-   "label": "Leads Dashboard"
+   "label": "Follow-up Dashboards"
   },
   {
    "default": "30",
@@ -141,12 +142,20 @@
    "fieldtype": "Int",
    "label": "Neglected After (Days)",
    "non_negative": 1
+  },
+  {
+   "default": "3",
+   "description": "A follow-up this many days past its date is flagged on the Follow-ups dashboard as needing a manager.",
+   "fieldname": "follow_up_escalation_days",
+   "fieldtype": "Int",
+   "label": "Escalate After (Days Overdue)",
+   "non_negative": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-09-29 12:00:00.000000",
+ "modified": "2026-09-29 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Tender CRM",
  "name": "Tender CRM Settings",

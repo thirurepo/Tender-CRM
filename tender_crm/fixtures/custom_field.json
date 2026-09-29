@@ -846,5 +846,56 @@
   "insert_after": "tsi_next_follow_up",
   "description": "What the next follow-up is about.",
   "module": "Tender CRM"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Lead-tsi_follow_up_owner",
+  "dt": "CRM Lead",
+  "fieldname": "tsi_follow_up_owner",
+  "label": "Follow-up Owner",
+  "fieldtype": "Link",
+  "options": "User",
+  "no_copy": 1,
+  "insert_after": "tsi_follow_up_note",
+  "description": "Who does the next follow-up. Leave empty for the lead owner.",
+  "module": "Tender CRM"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Organization-tsi_next_follow_up",
+  "dt": "CRM Organization",
+  "fieldname": "tsi_next_follow_up",
+  "label": "Next Follow-up",
+  "fieldtype": "Date",
+  "search_index": 1,
+  "no_copy": 1,
+  "insert_after": "tsi_client_status",
+  "description": "When this client should next be contacted. Drives the Follow-ups dashboard.",
+  "module": "Tender CRM"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Organization-tsi_follow_up_note",
+  "dt": "CRM Organization",
+  "fieldname": "tsi_follow_up_note",
+  "label": "Follow-up Note",
+  "fieldtype": "Small Text",
+  "no_copy": 1,
+  "insert_after": "tsi_next_follow_up",
+  "description": "What the next follow-up is about.",
+  "module": "Tender CRM"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "CRM Organization-tsi_follow_up_owner",
+  "dt": "CRM Organization",
+  "fieldname": "tsi_follow_up_owner",
+  "label": "Follow-up Owner",
+  "fieldtype": "Link",
+  "options": "User",
+  "no_copy": 1,
+  "insert_after": "tsi_follow_up_note",
+  "description": "Who does the next follow-up. Leave empty for the account owner.",
+  "module": "Tender CRM"
  }
 ]
