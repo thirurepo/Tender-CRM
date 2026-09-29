@@ -119,6 +119,10 @@ add_to_apps_screen = [
 # comment_import_schema.py). Same two-path split again: also created by
 # tender_crm.setup.ensure_contact_import_fields / ensure_comment_import_fields.
 #
+# CRM Lead-tsi_next_follow_up / tsi_follow_up_note carry the Leads dashboard's
+# follow-up date (see LEAD_FOLLOW_UP_FIELDS in setup.py); also created by
+# tender_crm.setup.ensure_lead_follow_up_fields for an already-migrated site.
+#
 # Edit fixtures/custom_field.json by hand. Do not run `bench export-fixtures` on
 # this bench — it is known to wipe the sibling app's fixture JSON.
 fixtures = [
@@ -146,6 +150,8 @@ fixtures = [
             "CRM Lead-tsi_notice_no",
             "CRM Lead-tsi_bid_due",
             "CRM Lead-tsi_sales_unit",
+            "CRM Lead-tsi_next_follow_up",
+            "CRM Lead-tsi_follow_up_note",
             "CRM Lead Status-disabled",
             "CRM Lead Source-disabled",
             "CRM Organization-tsi_contact_first_name",
@@ -305,8 +311,9 @@ doc_events = {
 # Read APIs
 # ---------
 # Also deliberately absent. tender_crm/api/ holds the app's whitelisted read
-# endpoints — quick jump (api/search.py), the activity feed (api/feed.py) and
-# the Client page's timeline (api/client_activities.py).
+# endpoints — quick jump (api/search.py), the activity feed (api/feed.py), the
+# Client page's timeline (api/client_activities.py) and the Leads dashboard
+# (api/lead_dashboard.py).
 # A whitelisted method is registered by its decorator at import time, not by a
 # hook, and these change nothing about crm or erpnext: they only read.
 #

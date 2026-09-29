@@ -5,7 +5,8 @@
   fixed grouped layout.
 
   "Activity Feed", "Leads", "Clients", "Project Accounts", "Contacts", "Notes",
-  "Call Logs", "Tasks" and "Tickets" are live routes, as is Dashboard's "Main". There is
+  "Call Logs", "Tasks" and "Tickets" are live routes, as are Dashboard's "Main"
+  and "Leads". There is
   deliberately no "Deals" entry: the team works leads and clients, and deals are
   reached from those pages. The Deals route itself is untouched. This
   sidebar replaced stock AppSidebar on desktop, so it also has to carry what
@@ -466,7 +467,7 @@ const navGroups = computed(() => [
     label: 'Dashboard',
     items: [
       { label: 'Main', icon: DashboardIcon, route: 'Dashboard' },
-      { label: 'Leads', icon: LeadsIcon },
+      { label: 'Leads', icon: LeadsIcon, route: 'Leads Dashboard' },
       { label: 'Clients', icon: OrganizationsIcon },
       { label: 'Hours', icon: DashboardIcon },
     ],

@@ -22,6 +22,8 @@ from tender_crm.setup import (
     ensure_deal_deactivation_field,
     ensure_disabled_flag_fields,
     ensure_form_scripts,
+    ensure_lead_follow_up_fields,
+    ensure_lead_follow_up_side_panel,
     ensure_lead_import_fields,
     ensure_link_fields,
     ensure_organization_geo_side_panel,
@@ -84,5 +86,11 @@ def after_install():
 
     # Project Accounts. Its masters were seeded by seed_all() above.
     ensure_project_account_side_panel_layouts()
+
+    # Leads dashboard. ensure_side_panel_layouts() above already created the Lead
+    # side panel with these fields in it, so the side panel step is a no-op here;
+    # it is called anyway so both paths run the same functions.
+    ensure_lead_follow_up_fields()
+    ensure_lead_follow_up_side_panel()
 
     frappe.db.commit()

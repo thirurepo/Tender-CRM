@@ -58,3 +58,6 @@ tender_crm.patches.add_organization_geo_side_panel
 # bench does before any patch in this file runs).
 tender_crm.patches.seed_project_account_masters
 tender_crm.patches.add_project_account_side_panel_layouts
+
+# Leads dashboard. Fields before the side panel step, which references them.
+tender_crm.patches.add_lead_follow_up_fields
