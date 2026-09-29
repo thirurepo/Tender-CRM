@@ -130,6 +130,62 @@ def ensure_deal_deactivation_field():
     )
 
 
+# A lead's next follow-up, set by the salesperson working it. Upstream CRM Lead
+# has no follow-up date at all, and the legacy import's only trace of one is a
+# set of ToDos that were all already overdue on arrival — so without this the
+# Leads dashboard (api/lead_dashboard.py) has nothing to bucket "due today" or
+# "overdue" by. Indexed because the dashboard's whole working list is a range
+# query on it.
+LEAD_FOLLOW_UP_FIELDS = [
+    {
+        "dt": "CRM Lead",
+        "fieldname": "tsi_next_follow_up",
+        "label": "Next Follow-up",
+        "fieldtype": "Date",
+        "search_index": 1,
+        "no_copy": 1,
+        "insert_after": "tsi_last_status_change",
+        "description": "When this lead should next be contacted. Drives the Leads dashboard's follow-up lists.",
+    },
+    {
+        "dt": "CRM Lead",
+        "fieldname": "tsi_follow_up_note",
+        "label": "Follow-up Note",
+        "fieldtype": "Small Text",
+        "no_copy": 1,
+        "insert_after": "tsi_next_follow_up",
+        "description": "What the next follow-up is about.",
+    },
+]
+
+LEAD_FOLLOW_UP_SIDE_PANEL_FIELDS = [f["fieldname"] for f in LEAD_FOLLOW_UP_FIELDS]
+LEAD_FOLLOW_UP_SIDE_PANEL_APPLIED_FLAG = "tender_crm_lead_follow_up_side_panel_applied"
+
+
+def ensure_lead_follow_up_fields():
+    """Create CRM Lead's Next Follow-up fields (see LEAD_FOLLOW_UP_FIELDS)."""
+    for spec in LEAD_FOLLOW_UP_FIELDS:
+        if not frappe.db.exists("DocType", spec["dt"]):
+            continue
+        if frappe.db.exists("Custom Field", f"{spec['dt']}-{spec['fieldname']}"):
+            continue
+        frappe.get_doc({"doctype": "Custom Field", "module": MODULE, **spec}).insert(
+            ignore_permissions=True
+        )
+
+
+def ensure_lead_follow_up_side_panel():
+    """Put the follow-up fields on an existing Lead Side Panel.
+
+    A field nobody can see is a field nobody sets, and the dashboard's follow-up
+    lists are only as good as the dates salespeople enter. A new site gets them
+    from SIDE_PANEL_LAYOUTS; this covers a site whose layout already exists.
+    """
+    _append_side_panel_fields(
+        "CRM Lead", LEAD_FOLLOW_UP_SIDE_PANEL_FIELDS, LEAD_FOLLOW_UP_SIDE_PANEL_APPLIED_FLAG
+    )
+
+
 def ensure_lead_import_fields():
     """Create CRM Lead's legacy-import fields (see lead_import_schema.py).
 
@@ -415,14 +471,24 @@ def ensure_organization_geo_side_panel():
     its own flag: an administrator who later removes a field from the layout on
     purpose must not have it put back on the next migrate.
     """
+    _append_side_panel_fields(
+        "CRM Organization", ORGANIZATION_GEO_SIDE_PANEL_FIELDS, ORG_GEO_SIDE_PANEL_APPLIED_FLAG
+    )
+
+
+def _append_side_panel_fields(doctype, fields, flag):
+    """Append `fields` missing from `doctype`'s existing Side Panel, once per `flag`.
+
+    One-shot rather than on every migrate because the layout is user-editable:
+    re-adding a field an administrator deliberately removed would undo their
+    change. Each caller passes its own flag (CLAUDE.md: one flag per one-shot).
+    """
     import json
 
-    if frappe.db.get_global(ORG_GEO_SIDE_PANEL_APPLIED_FLAG):
+    if frappe.db.get_global(flag):
         return
 
-    name = frappe.db.get_value(
-        "CRM Fields Layout", {"dt": "CRM Organization", "type": "Side Panel"}
-    )
+    name = frappe.db.get_value("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"})
     if not name:
         # No layout yet: ensure_side_panel_layouts() will create one that already
         # includes these fields, so there is nothing to amend.
@@ -435,13 +501,13 @@ def ensure_organization_geo_side_panel():
         for column in section.get("columns", [])
         for field in column.get("fields", [])
     }
-    missing = [f for f in ORGANIZATION_GEO_SIDE_PANEL_FIELDS if f not in present]
+    missing = [f for f in fields if f not in present]
 
     if missing and layout and layout[0].get("columns"):
         layout[0]["columns"][0].setdefault("fields", []).extend(missing)
         frappe.db.set_value("CRM Fields Layout", name, "layout", json.dumps(layout))
 
-    frappe.db.set_global(ORG_GEO_SIDE_PANEL_APPLIED_FLAG, "1")
+    frappe.db.set_global(flag, "1")
 
 
 def _install_form_scripts(specs):
@@ -474,6 +540,7 @@ SIDE_PANEL_LAYOUTS = [
             "lead_owner",
             "tsi_notice_no",
             "tsi_bid_due",
+            *LEAD_FOLLOW_UP_SIDE_PANEL_FIELDS,
         ],
     },
     {

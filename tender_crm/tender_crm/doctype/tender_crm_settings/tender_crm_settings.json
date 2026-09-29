@@ -20,7 +20,9 @@
   "default_ticket_priority",
   "column_break_tickets",
   "default_ticket_team",
-  "support_email_account"
+  "support_email_account",
+  "leads_dashboard_section",
+  "lead_neglect_days"
  ],
  "fields": [
   {
@@ -126,12 +128,25 @@
    "fieldtype": "Link",
    "label": "Support Email Account",
    "options": "Email Account"
+  },
+  {
+   "fieldname": "leads_dashboard_section",
+   "fieldtype": "Section Break",
+   "label": "Leads Dashboard"
+  },
+  {
+   "default": "30",
+   "description": "An open lead with no comment, call, email, note or status change for this many days is listed as neglected on the Leads dashboard.",
+   "fieldname": "lead_neglect_days",
+   "fieldtype": "Int",
+   "label": "Neglected After (Days)",
+   "non_negative": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-09-09 18:40:00.000000",
+ "modified": "2026-09-29 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Tender CRM",
  "name": "Tender CRM Settings",
