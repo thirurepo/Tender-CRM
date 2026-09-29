@@ -5,7 +5,8 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "client_status"
+  "client_status",
+  "track_follow_ups"
  ],
  "fields": [
   {
@@ -15,12 +16,20 @@
    "label": "Client Status",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "Clients in this status are actively worked, so a missing or overdue follow-up is flagged on the Follow-ups dashboard.",
+   "fieldname": "track_follow_ups",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Track Follow-ups"
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-09-14 00:00:00.000000",
+ "modified": "2026-09-29 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Tender CRM",
  "name": "Tender Client Status",

@@ -5,8 +5,8 @@
   fixed grouped layout.
 
   "Activity Feed", "Leads", "Clients", "Project Accounts", "Contacts", "Notes",
-  "Call Logs", "Tasks" and "Tickets" are live routes, as are Dashboard's "Main"
-  and "Leads". There is
+  "Call Logs", "Tasks" and "Tickets" are live routes, as are Dashboard's "Main",
+  "Leads" and "Follow-ups". There is
   deliberately no "Deals" entry: the team works leads and clients, and deals are
   reached from those pages. The Deals route itself is untouched. This
   sidebar replaced stock AppSidebar on desktop, so it also has to carry what
@@ -228,6 +228,7 @@ import { computed, ref } from 'vue'
 import { createResource, Tooltip } from 'frappe-ui'
 import SearchIcon from '~icons/lucide/search'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
+import CalendarIcon from '@/components/Icons/CalendarIcon.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
 import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
@@ -468,6 +469,7 @@ const navGroups = computed(() => [
     items: [
       { label: 'Main', icon: DashboardIcon, route: 'Dashboard' },
       { label: 'Leads', icon: LeadsIcon, route: 'Leads Dashboard' },
+      { label: 'Follow-ups', icon: CalendarIcon, route: 'Follow-ups Dashboard' },
       { label: 'Clients', icon: OrganizationsIcon },
       { label: 'Hours', icon: DashboardIcon },
     ],

@@ -43,6 +43,11 @@ const routes = [
     name: 'Leads Dashboard',
     component: () => import('@/pages/LeadsDashboard.vue'),
   },
+  {
+    path: '/dashboard/follow-ups',
+    name: 'Follow-ups Dashboard',
+    component: () => import('@/pages/FollowUpsDashboard.vue'),
+  },
   // Deliberately absent from both route lists in the beforeEach guard below:
   // those are for saved-list-view routes that need a viewType filled in, and
   // the feed is not a list view. An unlisted route passes straight through.

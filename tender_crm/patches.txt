@@ -61,3 +61,6 @@ tender_crm.patches.add_project_account_side_panel_layouts
 
 # Leads dashboard. Fields before the side panel step, which references them.
 tender_crm.patches.add_lead_follow_up_fields
+# Follow-ups dashboard: lead Follow-up Owner, client follow-up fields, tracked
+# client statuses. After add_lead_follow_up_fields (the owner field's anchor).
+tender_crm.patches.add_client_follow_up_fields

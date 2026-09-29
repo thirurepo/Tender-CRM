@@ -13,9 +13,9 @@
 #     Grouped by the status *type*, never the status name: the statuses in use
 #     are the legacy CRM's (New Leads, Cold Lead, ...), not pipeline.py's, and a
 #     type-based rule survives either set being renamed.
-#   * LAST CONTACTED — the latest real touch on the lead: a human comment, an
-#     email, a call, a note, a status change after the first, or the legacy
-#     CRM's own last-status-change date. Assignments (ToDo) are not contact.
+#   * LAST CONTACTED — the latest real touch on the lead (api/activity.py:
+#     comment, email, call, note, status change after the first), or the
+#     legacy CRM's own last-status-change date if that is later.
 #     `tsi_contacted_today` is deliberately ignored: it is set on 680 of 717
 #     leads by the legacy import and nothing ever resets it.
 #   * NEGLECTED — available, and neither contacted nor added within the last
@@ -29,7 +29,9 @@
 # before anything is counted — they carry no permission of their own.
 
 import frappe
-from frappe.utils import add_days, cint, get_datetime, getdate, nowdate
+from frappe.utils import add_days, cint, getdate, nowdate
+
+from tender_crm.api.activity import last_contacted as _activity_last_contacted
 
 DEFAULT_NEGLECT_DAYS = 30
 DEFAULT_PERIOD_DAYS = 30
@@ -99,7 +101,7 @@ def get_lead_dashboard(
 		filters["tsi_sales_unit"] = sales_unit
 
 	leads = frappe.get_list("CRM Lead", filters=filters, fields=LEAD_FIELDS, limit_page_length=0)
-	last_contacted = _last_contacted({lead.name for lead in leads})
+	last_contacted = _activity_last_contacted("CRM Lead", {lead.name for lead in leads})
 
 	for lead in leads:
 		status = statuses.get(lead.status)
@@ -173,43 +175,6 @@ def _neglect_days():
 	if not frappe.get_meta("Tender CRM Settings").has_field("lead_neglect_days"):
 		return DEFAULT_NEGLECT_DAYS
 	return cint(frappe.db.get_single_value("Tender CRM Settings", "lead_neglect_days")) or DEFAULT_NEGLECT_DAYS
-
-
-def _last_contacted(permitted):
-	"""Map lead name -> date of its latest real touch, for leads in `permitted`.
-
-	One grouped query per source over *all* CRM Lead rows, reduced to the
-	permitted set in Python, rather than an `IN (...)` of every permitted name:
-	the result is the same and the query stays cheap however many leads a user
-	can see.
-
-	The status log skips idx 1. crm writes the first row of every lead's log on
-	insert (see api/feed.py _status_log_events), so it is the lead's creation —
-	here, the legacy import for all 717 leads — not anyone contacting it.
-	"""
-	sources = [
-		"""select reference_name, max(creation) from `tabComment`
-		where reference_doctype = 'CRM Lead' and comment_type = 'Comment'
-		group by reference_name""",
-		"""select reference_name, max(communication_date) from `tabCommunication`
-		where reference_doctype = 'CRM Lead' group by reference_name""",
-		"""select reference_docname, max(creation) from `tabCRM Call Log`
-		where reference_doctype = 'CRM Lead' group by reference_docname""",
-		"""select reference_docname, max(creation) from `tabFCRM Note`
-		where reference_doctype = 'CRM Lead' group by reference_docname""",
-		"""select parent, max(from_date) from `tabCRM Status Change Log`
-		where parenttype = 'CRM Lead' and idx > 1 group by parent""",
-	]
-
-	latest = {}
-	for query in sources:
-		for name, when in frappe.db.sql(query):
-			if name not in permitted or not when:
-				continue
-			day = getdate(get_datetime(when))
-			if name not in latest or day > latest[name]:
-				latest[name] = day
-	return latest
 
 
 def _follow_up_buckets(available, today):
