@@ -1,5 +1,7 @@
 # Keeps Project Account.timesheet_hours / last_timesheet_date in step with
-# tsiconnect's Flexi Timesheet.
+# tsiconnect's Flexi Timesheet. timesheet_hours is the hours on the most recent
+# day any were logged (today, for an account worked today), not an all-time total
+# — that is what the list is ordered and read by.
 #
 # Why stored, not computed per request: the Project Accounts list is served by
 # crm's generic get_data, which can only sort and show real columns. Storing the
@@ -34,12 +36,17 @@ def refresh_timesheet_hours():
 		(r.company, r.project): r
 		for r in frappe.db.sql(
 			"""
-			SELECT fh.company, fh.project, SUM(fh.hours) AS hours, MAX(ts.date) AS last_date
-			FROM `tabFlexi Hours` fh
-			INNER JOIN `tabFlexi Timesheet` ts
-				ON ts.name = fh.parent AND fh.parenttype = 'Flexi Timesheet'
-			WHERE fh.activity IN %(activities)s
-			GROUP BY fh.company, fh.project
+			SELECT d.company, d.project, d.last_date, SUM(d.hours) AS hours
+			FROM (
+				SELECT fh.company, fh.project, ts.date, fh.hours,
+					MAX(ts.date) OVER (PARTITION BY fh.company, fh.project) AS last_date
+				FROM `tabFlexi Hours` fh
+				INNER JOIN `tabFlexi Timesheet` ts
+					ON ts.name = fh.parent AND fh.parenttype = 'Flexi Timesheet'
+				WHERE fh.activity IN %(activities)s
+			) d
+			WHERE d.date = d.last_date
+			GROUP BY d.company, d.project, d.last_date
 			""",
 			{"activities": COUNTED_ACTIVITIES},
 			as_dict=True,
