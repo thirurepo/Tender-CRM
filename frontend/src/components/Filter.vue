@@ -445,7 +445,12 @@ function getValueControl(f) {
     if (fieldtype == 'Dynamic Link') {
       return h(FormControl, { type: 'text' })
     }
-    return h(Link, { class: 'form-control', doctype: options, value: f.value })
+    return h(Link, {
+      class: 'form-control',
+      doctype: options,
+      parentDoctype: props.doctype,
+      value: f.value,
+    })
   } else if (typeNumber.includes(fieldtype)) {
     return h(FormControl, { type: 'number' })
   } else if (typeDate.includes(fieldtype) && operator == 'between') {

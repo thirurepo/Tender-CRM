@@ -140,6 +140,12 @@ class ProjectAccount(Document):
                 "width": "9rem",
             },
             {"label": "Hours", "type": "Float", "key": "hours", "width": "7rem"},
+            {
+                "label": "Timesheet Hours",
+                "type": "Float",
+                "key": "timesheet_hours",
+                "width": "9rem",
+            },
             {"label": "Start", "type": "Date", "key": "start_date", "width": "8rem"},
             {"label": "Closed", "type": "Date", "key": "closed_date", "width": "8rem"},
             {
@@ -157,6 +163,7 @@ class ProjectAccount(Document):
             "account_type",
             "status",
             "hours",
+            "timesheet_hours",
             "start_date",
             "closed_date",
             "modified",

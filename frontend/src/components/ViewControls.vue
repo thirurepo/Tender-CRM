@@ -141,6 +141,7 @@
       >
         <QuickFilterField
           :filter="filter"
+          :doctype="doctype"
           @applyQuickFilter="(f, v) => applyQuickFilter(f, v)"
         />
       </div>
@@ -429,13 +430,20 @@ usePageMeta(() => {
   }
 })
 
+// Project Accounts open with the most recently worked accounts first (latest
+// timesheet entry, then most hours); every other list keeps crm's default.
+const defaultOrderBy =
+  props.doctype === 'Project Account'
+    ? 'last_timesheet_date desc, timesheet_hours desc'
+    : 'modified desc'
+
 const view = ref({
   name: '',
   label: '',
   type: 'list',
   icon: '',
   filters: {},
-  order_by: 'modified desc',
+  order_by: defaultOrderBy,
   column_field: kanbanDefaults.columnField,
   title_field: kanbanDefaults.titleField,
   kanban_columns: '',
@@ -489,7 +497,7 @@ function getParams() {
   const view_type = _view?.type || route.params.viewType || 'list'
   const viewFilters = (_view?.filters && JSON.parse(_view.filters)) || {}
   const filters = { ...viewFilters, ...getUrlFilters() }
-  const order_by = _view?.order_by || 'modified desc'
+  const order_by = _view?.order_by || defaultOrderBy
   const group_by_field = _view?.group_by_field || 'owner'
   const columns = _view?.columns || ''
   const rows = _view?.rows || ''
