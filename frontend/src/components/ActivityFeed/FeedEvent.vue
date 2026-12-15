@@ -1,12 +1,9 @@
 <!--
-  One row of the Activity Feed: who did what to which record, and when.
-
-  Hovering (or keyboard-focusing) a row shows its full message in a pop-up;
-  clicking opens the same message in a dialog. Neither navigates — the dialog's
-  "Open record" button does, through the named route the server built
-  (tender_crm.api.feed._route_for), never a hand-assembled path. A row used to
-  be a plain link, which meant the only way to read a long comment was to leave
-  the feed and lose your place.
+  One row of the Activity Feed: who did what to which record, and when. The
+  whole row links to the record's Activity tab through the named route the
+  server built (tender_crm.api.feed._route_for), never a hand-assembled path.
+  The "#activity" hash is explicit because Lead and Ticket otherwise reopen the
+  tab last visited, which is not where a feed click should land.
 
   Every sentence here — "commented", "moved this to Qualified", "assigned this
   to Eric" — arrives already built and translated in `event.summary`. The row
@@ -14,15 +11,7 @@
   and deciding whether a status pill or an excerpt is worth showing.
 -->
 <template>
-  <div
-    class="feed-event"
-    role="button"
-    tabindex="0"
-    :aria-label="`${event.actor_name} ${event.summary} ${event.reference_title}`"
-    @click="open = true"
-    @keydown.enter.prevent="open = true"
-    @keydown.space.prevent="open = true"
-  >
+  <router-link :to="target" class="feed-event">
     <div class="feed-event__avatar">
       <span v-if="!event.actor" class="feed-event__legacy" :title="__('Legacy CRM')">
         <FeatherIcon name="archive" class="size-3.5" />
@@ -49,34 +38,12 @@
       </span>
       <TimelineTimestamp v-else :date="event.timestamp" class-name="feed-event__time" />
     </div>
-
-    <!-- Full message on hover/focus. Pure CSS show/hide: no listeners to leak
-         across a long infinite-scroll list. -->
-    <div class="feed-event__popup" role="tooltip">
-      <div class="feed-event__popup-head">
-        {{ event.actor_name }} {{ event.summary }} · {{ entityLabel }} {{ event.reference_title }}
-      </div>
-      <div class="feed-event__popup-body">{{ message }}</div>
-    </div>
-
-    <Dialog v-model="open" :options="{ title: event.reference_title, size: 'lg' }">
-      <template #body-content>
-        <div class="feed-event__dialog-head">
-          {{ event.actor_name }} {{ event.summary }}
-        </div>
-        <div class="feed-event__dialog-body">{{ message }}</div>
-        <div class="feed-event__dialog-actions">
-          <Button variant="solid" :label="__('Open record')" @click.stop="openRecord" />
-        </div>
-      </template>
-    </Dialog>
-  </div>
+  </router-link>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { Button, Dialog, FeatherIcon } from 'frappe-ui'
+import { computed } from 'vue'
+import { FeatherIcon } from 'frappe-ui'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { formatDate } from '@/utils'
@@ -105,19 +72,8 @@ const ICONS = {
   field_change: 'edit-3',
 }
 
-const router = useRouter()
-const open = ref(false)
-
-// The whole message where the server sent one (comments, emails), else the
-// excerpt, else the sentence the row already shows — so the pop-up is never empty.
-const message = computed(
-  () => props.event.full_detail || props.event.detail || props.event.summary,
-)
-
-function openRecord() {
-  open.value = false
-  router.push(props.event.route)
-}
+// Open the Activity tab of the record, whatever tab was last used there.
+const target = computed(() => ({ ...props.event.route, hash: '#activity' }))
 
 const entityLabel = computed(() => __(ENTITY_LABELS[props.event.entity] || props.event.entity))
 const icon = computed(() => ICONS[props.event.event_type] || 'activity')
@@ -129,59 +85,14 @@ const icon = computed(() => ICONS[props.event.event_type] || 'activity')
   align-items: flex-start;
   gap: var(--tsi-space-3);
   padding: var(--tsi-space-2) var(--tsi-space-4);
-  position: relative;
-  cursor: pointer;
+  text-decoration: none;
   color: var(--tsi-color-text);
   font-family: var(--tsi-font-body);
   border-left: 2px solid transparent;
 }
-.feed-event:hover,
-.feed-event:focus-visible {
+.feed-event:hover {
   background: var(--tsi-color-bg);
   border-left-color: var(--tsi-color-accent);
-}
-
-.feed-event__popup {
-  display: none;
-  position: absolute;
-  left: var(--tsi-space-4);
-  top: 100%;
-  z-index: 20;
-  width: min(480px, calc(100% - 2 * var(--tsi-space-4)));
-  max-height: 260px;
-  overflow-y: auto;
-  padding: var(--tsi-space-3);
-  border: 1px solid var(--tsi-color-divider);
-  border-radius: var(--tsi-radius-lg);
-  background: var(--tsi-color-neutral-100);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
-  pointer-events: none;
-}
-.feed-event:hover .feed-event__popup,
-.feed-event:focus-visible .feed-event__popup {
-  display: block;
-}
-.feed-event__popup-head {
-  margin-bottom: var(--tsi-space-1);
-  font-size: 11px;
-  color: var(--tsi-color-neutral-600);
-}
-.feed-event__popup-body,
-.feed-event__dialog-body {
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.feed-event__dialog-head {
-  margin-bottom: var(--tsi-space-2);
-  font-size: 12px;
-  color: var(--tsi-color-neutral-600);
-}
-.feed-event__dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--tsi-space-4);
 }
 
 .feed-event__avatar {

@@ -120,7 +120,7 @@
             type="select"
             class="w-40"
             :options="sortOrderOptions"
-            :placeholder="__('Oldest First')"
+            :placeholder="__('Newest First')"
             @update:modelValue="save()"
           />
         </div>
