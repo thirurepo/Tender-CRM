@@ -129,7 +129,7 @@
    "fieldname": "reference_doctype",
    "fieldtype": "Link",
    "label": "Reference Type",
-   "link_filters": "{\"name\": [\"in\", [\"CRM Lead\", \"CRM Organization\", \"CRM Deal\", \"User\"]]}",
+   "link_filters": "[[\"DocType\", \"name\", \"in\", [\"CRM Lead\", \"CRM Organization\", \"CRM Deal\", \"User\"]]]",
    "options": "DocType"
   },
   {
