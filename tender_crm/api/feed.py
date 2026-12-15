@@ -76,6 +76,12 @@ MAX_REFETCH = 4
 # shows a taste; the record shows the rest.
 DETAIL_LENGTH = 200
 
+# The pop-up on a feed row shows the *whole* message, so a second, longer text
+# rides alongside the excerpt. Capped because a pasted email thread can be
+# hundreds of KB and a page carries up to MAX_LIMIT of them; the pop-up links
+# through to the record for anything past this.
+FULL_DETAIL_LENGTH = 5000
+
 # Only real human comments. The legacy CRM import also wrote 674 'Assigned' +
 # 674 'Shared' + 68 'Info' comment rows inside a four-minute window on
 # 2026-09-14, and without this filter the first 1,416 entries of the feed are
@@ -543,6 +549,7 @@ def _comment_events(ceiling, window, doctypes, user, from_date):
 			"reference_name": row["reference_name"],
 			"entity": ENTITIES[row["reference_doctype"]]["entity"],
 			"detail": _excerpt(row.get("content")),
+			"full_detail": _full_text(row.get("content")),
 			"data": {"note_type": row.get("tsi_note_type")} if has_note_type else {},
 		}
 		for row in rows
@@ -669,6 +676,7 @@ def _communication_events(ceiling, window, doctypes, user, from_date):
 			"reference_name": row["reference_name"],
 			"entity": ENTITIES[row["reference_doctype"]]["entity"],
 			"detail": _excerpt(row.get("subject")),
+			"full_detail": _full_text(row.get("subject")),
 			"data": {"direction": row.get("sent_or_received")},
 		}
 		for row in rows
@@ -1010,6 +1018,20 @@ def _import_day_rows(rows, doctype_key, name_key):
 		if imported_on.get((row.get(doctype_key), row.get(name_key)))
 		== getdate(row["creation"])
 	}
+
+
+def _full_text(html):
+	"""Plain text of a comment/email body for the feed pop-up, capped.
+
+	Same HTML stripping as _excerpt, without the 200-character cut, so the
+	pop-up can show what the row only hints at.
+	"""
+	if not html:
+		return None
+	text = strip_html_tags(str(html)).strip()
+	if len(text) <= FULL_DETAIL_LENGTH:
+		return text
+	return text[:FULL_DETAIL_LENGTH].rstrip() + "…"
 
 
 def _assignment_detail(row):

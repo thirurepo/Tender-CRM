@@ -1,3 +1,16 @@
+<!--
+  The main dashboard: how many clients and leads are active, how many hours were
+  billed, and which clients those hours went to — for the last N days, optionally
+  narrowed to one territory and one owner.
+
+  Backed by tender_crm.api.dashboard (get_dashboard_summary / get_filter_options)
+  rather than crm.api.dashboard.get_dashboard: the vendor endpoint serves a
+  stored widget layout of deal metrics and has no territory filter or Flexi
+  hours. The drag-to-arrange editor went with it, since there is no longer a
+  stored layout to edit.
+
+  Every filter change refetches; the numbers are never filtered in the browser.
+-->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
     <LayoutHeader>
@@ -6,307 +19,232 @@
       </template>
       <template #right-header>
         <Button
-          v-if="!editing"
           :label="__('Refresh')"
           :iconLeft="LucideRefreshCcw"
-          @click="dashboardItems.reload"
-        />
-        <Button
-          v-if="!editing && isAdmin()"
-          :label="__('Edit')"
-          :iconLeft="LucidePenLine"
-          @click="enableEditing"
-        />
-        <Button
-          v-if="editing"
-          :label="__('Chart')"
-          iconLeft="plus"
-          @click="showAddChartModal = true"
-        />
-        <Button
-          v-if="editing && isAdmin()"
-          :label="__('Reset to Default')"
-          :iconLeft="LucideUndo2"
-          @click="resetToDefault"
-        />
-        <Button v-if="editing" :label="__('Cancel')" @click="cancel" />
-        <Button
-          v-if="editing"
-          variant="solid"
-          :label="__('Save')"
-          :disabled="!dirty"
-          :loading="saveDashboard.loading"
-          @click="save"
+          :loading="summary.loading"
+          @click="summary.reload()"
         />
       </template>
     </LayoutHeader>
 
-    <div class="p-5 pb-2 flex items-center gap-4">
-      <Dropdown
-        v-if="!showDatePicker"
-        v-model="preset"
-        :options="options"
-        class="form-control"
-        :placeholder="__('Select Range')"
-        :button="{
-          label: __(preset),
-          class:
-            '!w-full justify-start [&>span]:mr-auto [&>svg]:text-ink-gray-5',
-          variant: 'outline',
-          iconRight: 'chevron-down',
-          iconLeft: 'calendar',
-        }"
-      />
-      <DateRangePicker
-        v-else
-        ref="datePickerRef"
-        class="!w-48"
-        :value="filters.period"
-        variant="outline"
-        :placeholder="__('Period')"
-        :formatter="formatRange"
-        @change="
-          (v) =>
-            updateFilter('period', v, () => {
-              showDatePicker = false
-              if (!v) {
-                filters.period = getLastXDays()
-                preset = 'Last 30 Days'
-              } else {
-                preset = formatter(v)
-              }
-            })
-        "
-      >
-        <template #prefix>
-          <LucideCalendar class="size-4 text-ink-gray-5 mr-2" />
-        </template>
-      </DateRangePicker>
-      <Link
-        v-if="isAdmin() || isManager()"
-        class="form-control w-48"
-        variant="outline"
-        :value="filters.user && getUser(filters.user).full_name"
-        doctype="User"
-        :filters="{
-          name: ['in', users.data.crmUsers?.map((u) => u.name)],
-          ignore_user_type: 1,
-        }"
-        :placeholder="__('Sales User')"
-        :hideMe="true"
-        @change="(v) => updateFilter('user', v)"
-      >
-        <template #prefix>
-          <UserAvatar
-            v-if="filters.user"
-            class="mr-2"
-            :user="filters.user"
-            size="sm"
-          />
-        </template>
-        <template #item-prefix="{ option }">
-          <UserAvatar class="mr-2" :user="option.value" size="sm" />
-        </template>
-        <template #item-label="{ option }">
-          <Tooltip :text="option.value">
-            <div class="cursor-pointer text-ink-gray-9">
-              {{ getUser(option.value).full_name }}
-            </div>
-          </Tooltip>
-        </template>
-      </Link>
+    <div class="dash__filters">
+      <label class="dash__control">
+        <span>{{ __('Period') }}</span>
+        <select v-model.number="days" class="dash__select">
+          <option v-for="d in DAY_OPTIONS" :key="d" :value="d">
+            {{ __('Last {0} days', [d]) }}
+          </option>
+        </select>
+      </label>
+      <label class="dash__control">
+        <span>{{ __('Territory') }}</span>
+        <select v-model="territory" class="dash__select">
+          <option value="">{{ __('All territories') }}</option>
+          <option v-for="t in territories" :key="t" :value="t">{{ t }}</option>
+        </select>
+      </label>
+      <label class="dash__control">
+        <span>{{ __('User') }}</span>
+        <select v-model="user" class="dash__select">
+          <option value="">{{ __('Everyone') }}</option>
+          <option v-for="u in userOptions" :key="u.name" :value="u.name">
+            {{ u.full_name || u.name }}
+          </option>
+        </select>
+      </label>
+      <button v-if="hasFilters" type="button" class="dash__clear" @click="clearFilters">
+        {{ __('Clear') }}
+      </button>
     </div>
 
-    <div class="w-full overflow-y-scroll">
-      <DashboardGrid
-        v-if="!dashboardItems.loading && dashboardItems.data"
-        v-model="dashboardItems.data"
-        class="pt-1"
-        :editing="editing"
-      />
+    <div class="w-full overflow-y-auto dash__body">
+      <div v-if="summary.error" class="dash__status">
+        {{ __('Could not load the dashboard.') }}
+        <button type="button" class="dash__clear" @click="summary.reload()">{{ __('Retry') }}</button>
+      </div>
+
+      <template v-else>
+        <div class="dash__tiles">
+          <div class="dash__tile">
+            <div class="dash__tile-label">{{ __('Active clients') }}</div>
+            <div class="dash__tile-value">{{ tile(data?.active_clients) }}</div>
+          </div>
+          <div class="dash__tile">
+            <div class="dash__tile-label">{{ __('Active leads') }}</div>
+            <div class="dash__tile-value">{{ tile(data?.active_leads) }}</div>
+          </div>
+          <div class="dash__tile">
+            <div class="dash__tile-label">
+              {{ __('Hours billed') }}
+              <span class="dash__tile-note">{{ __('last {0} days', [days]) }}</span>
+            </div>
+            <div class="dash__tile-value">{{ tile(data?.total_hours) }}</div>
+          </div>
+        </div>
+
+        <section class="dash__chart">
+          <h3 class="dash__chart-title">{{ __('Client billing hours') }}</h3>
+          <AxisChart v-if="chartConfig" :config="chartConfig" />
+          <div v-else-if="!summary.loading" class="dash__status">
+            {{ __('No hours billed in this period.') }}
+          </div>
+          <p v-if="data?.other_clients" class="dash__chart-note">
+            {{ __('Plus {0} more clients with {1} hours.', [data.other_clients, data.other_hours]) }}
+          </p>
+        </section>
+      </template>
     </div>
   </div>
-  <AddChartModal
-    v-if="showAddChartModal"
-    v-model="showAddChartModal"
-    v-model:items="dashboardItems.data"
-  />
 </template>
 
-<script setup lang="ts">
-import AddChartModal from '@/components/Dashboard/AddChartModal.vue'
-import LucideRefreshCcw from '~icons/lucide/refresh-ccw'
-import LucideUndo2 from '~icons/lucide/undo-2'
-import LucidePenLine from '~icons/lucide/pen-line'
-import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
-import UserAvatar from '@/components/UserAvatar.vue'
-import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { AxisChart, Button, createResource, usePageMeta } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
-import Link from '@/components/Controls/Link.vue'
-import { usersStore } from '@/stores/users'
-import { copy } from '@/utils'
-import {
-  getLastXDays,
-  formatter,
-  formatRange,
-  parseDateRange,
-} from '@/utils/dashboard'
-import {
-  usePageMeta,
-  createResource,
-  DateRangePicker,
-  Dropdown,
-  Tooltip,
-} from 'frappe-ui'
-import { ref, reactive, computed, provide } from 'vue'
+import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import LucideRefreshCcw from '~icons/lucide/refresh-ccw'
 
-const { users, getUser, isManager, isAdmin } = usersStore()
+const DAY_OPTIONS = [7, 14, 30, 60, 90, 180, 365]
+const DEFAULT_DAYS = 30
 
-const editing = ref(false)
+const days = ref(DEFAULT_DAYS)
+const territory = ref('')
+const user = ref('')
 
-const showDatePicker = ref(false)
-const datePickerRef = ref(null)
-const preset = ref('Last 30 Days')
-const showAddChartModal = ref(false)
+const hasFilters = computed(
+  () => days.value !== DEFAULT_DAYS || Boolean(territory.value || user.value),
+)
 
-const filters = reactive({
-  period: getLastXDays(),
-  user: null,
-})
-
-const fromDate = computed(() => {
-  return parseDateRange(filters.period)[0] || null
-})
-
-const toDate = computed(() => {
-  return parseDateRange(filters.period)[1] || null
-})
-
-function updateFilter(key: string, value: unknown, callback?: () => void) {
-  filters[key] = value
-  callback?.()
-  dashboardItems.reload()
-}
-
-const options = computed(() => [
-  {
-    group: 'Presets',
-    hideLabel: true,
-    items: [
-      {
-        label: __('Last 7 Days'),
-        onClick: () => {
-          preset.value = 'Last 7 Days'
-          filters.period = getLastXDays(7)
-          dashboardItems.reload()
-        },
-      },
-      {
-        label: __('Last 30 Days'),
-        onClick: () => {
-          preset.value = 'Last 30 Days'
-          filters.period = getLastXDays(30)
-          dashboardItems.reload()
-        },
-      },
-      {
-        label: __('Last 60 Days'),
-        onClick: () => {
-          preset.value = 'Last 60 Days'
-          filters.period = getLastXDays(60)
-          dashboardItems.reload()
-        },
-      },
-      {
-        label: __('Last 90 Days'),
-        onClick: () => {
-          preset.value = 'Last 90 Days'
-          filters.period = getLastXDays(90)
-          dashboardItems.reload()
-        },
-      },
-    ],
-  },
-  {
-    label: __('Custom Range'),
-    onClick: () => {
-      showDatePicker.value = true
-      setTimeout(() => datePickerRef.value?.open(), 0)
-      preset.value = 'Custom Range'
-      filters.period = null // Reset period to allow custom date selection
-    },
-  },
-])
-
-const dashboardItems = createResource({
-  url: 'crm.api.dashboard.get_dashboard',
-  makeParams() {
-    return {
-      from_date: fromDate.value,
-      to_date: toDate.value,
-      user: filters.user,
-    }
-  },
+// Territories and users come from the server so the dropdowns only offer values
+// the viewer can read and that actually own something.
+const options = createResource({
+  url: 'tender_crm.api.dashboard.get_filter_options',
   auto: true,
 })
+const territories = computed(() => options.data?.territories || [])
+const userOptions = computed(() => options.data?.users || [])
 
-const dirty = computed(() => {
-  if (!editing.value) return false
-  return JSON.stringify(dashboardItems.data) !== JSON.stringify(oldItems.value)
+const summary = createResource({
+  url: 'tender_crm.api.dashboard.get_dashboard_summary',
+  makeParams: () => ({
+    days: days.value,
+    territory: territory.value || null,
+    user: user.value || null,
+  }),
+  auto: true,
+})
+const data = computed(() => summary.data)
+
+// A tile reads "–" until the first response, not a misleading 0.
+const tile = (value) => (value === undefined || value === null ? '–' : value)
+
+const chartConfig = computed(() => {
+  const rows = data.value?.billing_hours || []
+  if (!rows.length) return null
+  return {
+    data: rows,
+    xAxis: { key: 'client', type: 'category', title: __('Client') },
+    yAxis: { title: __('Hours') },
+    series: [{ name: 'hours', type: 'bar' }],
+  }
 })
 
-const oldItems = ref([])
-
-provide('fromDate', fromDate)
-provide('toDate', toDate)
-provide('filters', filters)
-
-function enableEditing() {
-  editing.value = true
-  oldItems.value = copy(dashboardItems.data)
+function clearFilters() {
+  days.value = DEFAULT_DAYS
+  territory.value = ''
+  user.value = ''
 }
 
-function cancel() {
-  editing.value = false
-  dashboardItems.data = copy(oldItems.value)
-}
+watch([days, territory, user], () => summary.reload())
 
-const saveDashboard = createResource({
-  url: 'frappe.client.set_value',
-  method: 'POST',
-  onSuccess: () => {
-    dashboardItems.reload()
-    editing.value = false
-  },
-})
-
-function save() {
-  const dashboardItemsCopy = copy(dashboardItems.data)
-
-  dashboardItemsCopy.forEach((item: Record<string, unknown>) => {
-    delete item.data
-  })
-
-  saveDashboard.submit({
-    doctype: 'CRM Dashboard',
-    name: 'Manager Dashboard',
-    fieldname: 'layout',
-    value: JSON.stringify(dashboardItemsCopy),
-  })
-}
-
-function resetToDefault() {
-  createResource({
-    url: 'crm.api.dashboard.reset_to_default',
-    auto: true,
-    onSuccess: () => {
-      dashboardItems.reload()
-      editing.value = false
-    },
-  })
-}
-
-usePageMeta(() => {
-  return { title: __('CRM Dashboard') }
-})
+usePageMeta(() => ({ title: __('CRM Dashboard') }))
 </script>
+
+<style scoped>
+.dash__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tsi-space-3);
+  padding: var(--tsi-space-4) var(--tsi-space-5) var(--tsi-space-2);
+}
+.dash__control {
+  display: flex;
+  align-items: center;
+  gap: var(--tsi-space-1);
+  font-size: 12px;
+  color: var(--tsi-color-neutral-600);
+}
+.dash__select {
+  font-size: 13px;
+  height: 28px;
+  padding: 2px var(--tsi-space-2);
+  border: 1px solid var(--tsi-color-divider);
+  border-radius: var(--tsi-radius-md);
+  background: var(--tsi-color-neutral-100);
+  color: var(--tsi-color-text);
+}
+.dash__clear {
+  font-size: 12px;
+  color: var(--tsi-color-accent-700);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dash__body {
+  padding: var(--tsi-space-3) var(--tsi-space-5) var(--tsi-space-6);
+  font-family: var(--tsi-font-body);
+  color: var(--tsi-color-text);
+}
+.dash__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--tsi-space-3);
+}
+.dash__tile {
+  padding: var(--tsi-space-4);
+  border: 1px solid var(--tsi-color-divider);
+  border-radius: var(--tsi-radius-lg);
+  background: var(--tsi-color-neutral-100);
+}
+.dash__tile-label {
+  font-size: 12px;
+  color: var(--tsi-color-neutral-600);
+}
+.dash__tile-note {
+  margin-left: var(--tsi-space-1);
+  color: var(--tsi-color-neutral-500);
+}
+.dash__tile-value {
+  margin-top: var(--tsi-space-1);
+  font-family: var(--tsi-font-heading);
+  font-size: 28px;
+  font-weight: var(--tsi-font-heading-weight);
+}
+
+.dash__chart {
+  margin-top: var(--tsi-space-4);
+  padding: var(--tsi-space-4);
+  border: 1px solid var(--tsi-color-divider);
+  border-radius: var(--tsi-radius-lg);
+  background: var(--tsi-color-neutral-100);
+}
+.dash__chart-title {
+  margin-bottom: var(--tsi-space-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.dash__chart-note {
+  margin-top: var(--tsi-space-2);
+  font-size: 12px;
+  color: var(--tsi-color-neutral-600);
+}
+.dash__status {
+  padding: var(--tsi-space-6) var(--tsi-space-4);
+  text-align: center;
+  font-size: 13px;
+  color: var(--tsi-color-neutral-600);
+}
+</style>
