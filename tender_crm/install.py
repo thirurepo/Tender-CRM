@@ -10,6 +10,8 @@
 
 import frappe
 
+from tender_crm.crm_overrides.user_roles import ensure_crm_roles
+
 from tender_crm.seed import seed_all, seed_territory_countries
 from tender_crm.setup import (
     configure_erpnext_integration,
@@ -83,6 +85,7 @@ def after_install():
     # exist before anyone can be given it. Email intake goes last because it
     # reads the mailbox out of the settings the step before it writes.
     ensure_support_agent_role()
+    ensure_crm_roles()
     ensure_ticket_side_panel_layouts()
     seed_ticket_settings()
     configure_ticket_email_intake()

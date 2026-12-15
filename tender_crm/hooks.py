@@ -243,6 +243,12 @@ on_login = "tender_crm.crm_overrides.default_app.on_login"
 # The CRM Lead handlers are unconditional — they exist to keep two fields
 # accurate, not to implement a switchable integration.
 doc_events = {
+    "User": {
+        # Keeps CRM Manager / CRM User in step with crm's Sales Manager / Sales
+        # User, so adding a user in the CRM Users screen (which assigns only the
+        # Sales roles) also grants the CRM roles, and vice versa from Desk.
+        "validate": "tender_crm.crm_overrides.user_roles.sync_crm_roles",
+    },
     "Quotation": {
         # Submitting a quotation is the moment a deal is genuinely at proposal
         # stage. Moves the deal forward to that status — forward only, so a deal
