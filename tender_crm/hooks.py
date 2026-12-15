@@ -212,6 +212,15 @@ fixtures = [
             "Contact-tsi_added_date",
             "Comment-tsi_legacy_comment_id",
             "Comment-tsi_reply_to_comment",
+            "CRM Task-tsi_territory",
+            "FCRM Note-tsi_territory",
+            "CRM Call Log-tsi_territory",
+            "ToDo-tsi_territory",
+            "Comment-tsi_territory",
+            "Contact-tsi_territory",
+            "Ticket-tsi_territory",
+            "Project Account-tsi_territory",
+            "Contact-tsi_is_employee",
         ]]]
     },
     {
@@ -264,6 +273,9 @@ doc_events = {
         "on_cancel": "tender_crm.crm_overrides.erpnext_link.unlink_deal_on_sales_order_cancel",
     },
     "CRM Lead": {
+        # Territory access control (crm_overrides/territory_stamp.py): a lead
+        # cannot exist without a territory, and moving it re-stamps its records.
+        "validate": "tender_crm.crm_overrides.territory_stamp.require_territory",
         # Historical leads from the legacy CRM import set these two fields
         # directly from the CSV (tsi_importing flag suppresses both handlers —
         # see crm_overrides/lead_import.py). This is what keeps them accurate
@@ -271,6 +283,7 @@ doc_events = {
         "on_update": [
             "tender_crm.crm_overrides.lead_import.stamp_status_change",
             "tender_crm.crm_overrides.lead_import.stamp_converted_date",
+            "tender_crm.crm_overrides.territory_stamp.cascade_territory",
         ],
     },
     # Territory -> Country -> Currency / Timezone (crm_overrides/territory_geo.py).
@@ -281,14 +294,69 @@ doc_events = {
         "validate": "tender_crm.crm_overrides.territory_geo.validate_territory",
     },
     "CRM Organization": {
-        "validate": "tender_crm.crm_overrides.territory_geo.apply_organization_defaults",
+        "validate": [
+            "tender_crm.crm_overrides.territory_geo.apply_organization_defaults",
+            "tender_crm.crm_overrides.territory_stamp.require_territory",
+        ],
+        "on_update": "tender_crm.crm_overrides.territory_stamp.cascade_territory",
     },
+    # Territory access control, stamping side (crm_overrides/territory_stamp.py).
+    # Every record that belongs to a client or lead copies that client's or
+    # lead's territory when saved, so access is one indexed field everywhere.
+    "Contact": {"validate": "tender_crm.crm_overrides.territory_stamp.stamp_contact"},
+    "Ticket": {"validate": "tender_crm.crm_overrides.territory_stamp.stamp_via_organization"},
+    "Project Account": {
+        "validate": "tender_crm.crm_overrides.territory_stamp.stamp_via_organization"
+    },
+    "CRM Task": {"validate": "tender_crm.crm_overrides.territory_stamp.stamp_from_reference"},
+    "FCRM Note": {"validate": "tender_crm.crm_overrides.territory_stamp.stamp_from_reference"},
+    "CRM Call Log": {"validate": "tender_crm.crm_overrides.territory_stamp.stamp_from_reference"},
+    "ToDo": {"before_insert": "tender_crm.crm_overrides.territory_stamp.stamp_from_reference"},
+    "Comment": {"before_insert": "tender_crm.crm_overrides.territory_stamp.stamp_from_reference"},
     "CRM Deal": {
+        "validate": "tender_crm.crm_overrides.territory_stamp.stamp_deal",
+        "on_update": "tender_crm.crm_overrides.territory_stamp.cascade_territory",
         # "Convert to client" goes through crm's convert_to_deal, which never
         # records the source lead on the organization. This does, so the Client
         # page's timeline keeps the lead's history. See crm_overrides/client_link.py.
         "after_insert": "tender_crm.crm_overrides.client_link.stamp_source_lead",
     },
+}
+
+
+# Territory access control
+# ------------------------
+# Who may see and edit which CRM records is decided by territory — see the header
+# of crm_overrides/territory_access.py for the rule, who it applies to and the
+# Tender CRM Settings switch that keeps it off until the backfill has run.
+#
+# Two hooks per doctype because Frappe asks two different questions: a SQL
+# condition narrows lists, counts and pickers; has_permission judges one opened
+# document. crm registers its own owner-based hooks on CRM Lead and CRM Deal;
+# Frappe ANDs every app's hooks, so these only ever narrow further.
+_TERRITORY_DOCTYPES = {
+    "CRM Lead": "lead_conditions",
+    "CRM Organization": "organization_conditions",
+    "CRM Deal": "deal_conditions",
+    "CRM Territory": "territory_conditions",
+    "Contact": "contact_conditions",
+    "Ticket": "ticket_conditions",
+    "Project Account": "project_account_conditions",
+    "CRM Task": "task_conditions",
+    "FCRM Note": "note_conditions",
+    "CRM Call Log": "call_log_conditions",
+    "ToDo": "todo_conditions",
+    "Comment": "comment_conditions",
+}
+
+permission_query_conditions = {
+    doctype: f"tender_crm.crm_overrides.territory_access.{function}"
+    for doctype, function in _TERRITORY_DOCTYPES.items()
+}
+
+has_permission = {
+    doctype: "tender_crm.crm_overrides.territory_access.has_permission"
+    for doctype in _TERRITORY_DOCTYPES
 }
 
 

@@ -23,7 +23,9 @@
   "support_email_account",
   "leads_dashboard_section",
   "lead_neglect_days",
-  "follow_up_escalation_days"
+  "follow_up_escalation_days",
+  "territory_access_section",
+  "enforce_territory_access"
  ],
  "fields": [
   {
@@ -150,6 +152,18 @@
    "fieldtype": "Int",
    "label": "Escalate After (Days Overdue)",
    "non_negative": 1
+  },
+  {
+   "fieldname": "territory_access_section",
+   "fieldtype": "Section Break",
+   "label": "Territory Access"
+  },
+  {
+   "default": "0",
+   "description": "When on, CRM users see and edit only the clients, leads, deals and related records of the territories assigned to them (Settings > Users in the CRM). System Manager and TSI CRM Global Access see everything. Leave off until the territory backfill (tender_crm.territory_backfill) has been run, otherwise records not yet stamped with a territory are hidden.",
+   "fieldname": "enforce_territory_access",
+   "fieldtype": "Check",
+   "label": "Enforce Territory Access"
   }
  ],
  "index_web_pages_for_search": 1,

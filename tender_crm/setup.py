@@ -26,6 +26,7 @@ from tender_crm.lead_import_schema import (
     DISABLED_FLAG_FIELDS,
     FORM_SCRIPTS as LEAD_FORM_SCRIPTS,
 )
+from tender_crm.territory_access_schema import TERRITORY_ACCESS_FIELDS
 from tender_crm.territory_geo_schema import (
     ORGANIZATION_GEO_SIDE_PANEL_FIELDS,
     TERRITORY_GEO_FIELDS,
@@ -250,6 +251,16 @@ def _ensure_custom_fields(specs):
         frappe.get_doc({"doctype": "Custom Field", "module": MODULE, **spec}).insert(
             ignore_permissions=True
         )
+
+
+def ensure_territory_access_fields():
+    """Create the per-record territory field on every client/lead-linked doctype.
+
+    See territory_access_schema.py for the rule. Guarded per field by
+    _ensure_custom_fields, so a re-run is a no-op and a doctype missing on this
+    site (a CRM-only site has no Ticket) is skipped rather than failing.
+    """
+    _ensure_custom_fields(TERRITORY_ACCESS_FIELDS)
 
 
 def ensure_follow_up_side_panels():

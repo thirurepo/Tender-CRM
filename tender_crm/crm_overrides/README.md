@@ -11,6 +11,7 @@ Everything Tender CRM changes about the behaviour of Frappe CRM and ERPNext.
 | `lead_import.py` | Keeps `tsi_converted_date` / `tsi_last_status_change` on CRM Lead accurate for leads worked normally, after the legacy CRM import (see `tender_crm/Import_crm_data/import_leads.py`) sets both directly from historical CSV data. |
 | `client_link.py` | Stamps `CRM Organization.tsi_converted_from_lead` when "Convert to client" creates a deal from a lead, so the client's timeline (`api/client_activities.py`) keeps the lead's history. First conversion wins. |
 | `territory_geo.py` | CRM Territory ↔ Country ↔ Currency/Timezone. `validate` on CRM Territory rejects a country listed twice and fills blank row currencies; `validate` on CRM Organization defaults `currency` (territory row, else country) and `tsi_timezone` (country's first zone) when blank and rejects a timezone outside the country's zones. The interactive dropdowns are the "TSI Client Territory Geo" form script (`territory_geo_schema.py`), fed by `api/territory_geo.py`. |
+| `territory_access.py` / `territory_stamp.py` | Territory-based access control. A CRM user sees and edits only the clients, leads, deals and related records (contacts, tickets, project accounts, notes, tasks, calls, to-dos, comments) of the territories assigned to them, plus those territories' children. `territory_stamp.py` keeps every record's territory true (mandatory on clients and leads, copied down to everything that hangs off them); `territory_access.py` turns that field into list conditions and per-document checks. Off until **Tender CRM Settings > Enforce Territory Access** is ticked. |
 | `todo.py` | A whitelisted `get_todos` endpoint the tsi-crm Tasks tab calls alongside `crm.api.activities.get_activities`, so core `ToDo` records (created by tsi-crm's existing Assign-To feature) show up next to `CRM Task`. Additive only — does not override the vendor endpoint. |
 | `default_app.py` | `on_login` hook: a sign-in on the CRM hostname (`crm.tendersoftware.in`, or `tsi_crm_hosts` in site_config) lands in `/tsi-crm`; the ERP hostname keeps its own default. Needed because Frappe's `default_app` is site-wide and unchecked against permissions. |
 
@@ -78,3 +79,27 @@ is deliberate; if you add a handler here, route it through `_best_effort` too.
 - **`erpnext` is not a required app.** Everything here degrades to a no-op without
   it, so a CRM-only site can still run this app for the pipeline and territories
   alone. Keep it that way — guard any new erpnext import.
+
+
+## Territory access control
+
+Read `territory_access.py`'s header first; this is the short version.
+
+- **Who is limited:** holders of CRM User / CRM Manager / Sales User / Sales Manager
+  who are not System Manager or TSI CRM Global Access. HR, accounts and support users
+  are untouched. A limited user with no territory assigned sees nothing.
+- **Where assignments live:** User Permission rows on CRM Territory, scoped with
+  `applicable_for = CRM Territory` so Frappe's own enforcement never runs ahead of the
+  switch. Written from Settings > Users; a territory may have many users.
+- **Rolling it out:** deploy and `bench migrate` (adds the fields, changes nothing for
+  users) -> `territory_backfill.preview` -> `territory_backfill.run(confirm=True)` ->
+  `preview` again (all zeros) -> tick the switch.
+- **crm's owner rule:** while the switch is on, `install_crm_patch()` makes
+  `crm.permissions.org_hierarchy` step aside, because Frappe ANDs permission hooks and
+  a hook can only narrow. `tests/test_territory_access.py` fails if crm renames what it wraps.
+- **Contacts:** visible if their client is in scope, if they are TSI staff
+  (`tsi_is_employee`: a tendersoftware.* mailbox, or an email/user matching an Employee),
+  or if they are an ERPNext Customer/Supplier contact. Other client-less contacts are hidden.
+- **Territory tree:** descendants come from `parent_crm_territory`, not `lft`/`rgt` — on
+  this site every territory has `lft = rgt = 0`, so a nested-set range query matches everything.
+- **Hooks return True/False, never None:** Frappe reads a falsy `has_permission` result as a denial.

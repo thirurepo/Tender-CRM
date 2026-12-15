@@ -34,11 +34,14 @@ def get_linked_deals(contact: str):
     if not deal_names:
         return []
 
+    # get_list, not get_all: a contact can sit on deals in several territories, and
+    # a deal outside the viewer's territories must not be listed (nor counted).
     active = set(
-        frappe.get_all(
+        frappe.get_list(
             "CRM Deal",
             filters={"name": ["in", [d.parent for d in deal_names]], "tsi_disabled": 0},
             pluck="name",
+            limit_page_length=0,
         )
     )
 

@@ -128,14 +128,23 @@ def get_filter_options() -> dict:
 	Users are the people who own leads or clients — the filter's meaning.
 	"""
 	territories = frappe.get_list("CRM Territory", pluck="name", order_by="name asc", limit_page_length=0)
+	# get_list, not get_all: owners are listed from records the user may read, so a
+	# restricted user is not shown the names of people working other territories.
 	owners = set(
-		frappe.get_all("CRM Lead", filters={"lead_owner": ["is", "set"]}, pluck="lead_owner", distinct=True)
+		frappe.get_list(
+			"CRM Lead",
+			filters={"lead_owner": ["is", "set"]},
+			pluck="lead_owner",
+			distinct=True,
+			limit_page_length=0,
+		)
 	) | set(
-		frappe.get_all(
+		frappe.get_list(
 			"CRM Organization",
 			filters={"tsi_account_owner": ["is", "set"]},
 			pluck="tsi_account_owner",
 			distinct=True,
+			limit_page_length=0,
 		)
 	)
 	users = (

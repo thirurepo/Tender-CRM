@@ -34,6 +34,7 @@ from tender_crm.setup import (
     ensure_project_account_side_panel_layouts,
     ensure_side_panel_layouts,
     ensure_support_agent_role,
+    ensure_territory_access_fields,
     ensure_territory_geo_fields,
     ensure_territory_geo_form_scripts,
     ensure_ticket_side_panel_layouts,
@@ -104,5 +105,9 @@ def after_install():
     ensure_client_follow_up_fields()
     ensure_follow_up_side_panels()
     seed_client_status_tracking()
+
+    # Territory access control. Only the fields: enforcement stays off until an
+    # administrator ticks Tender CRM Settings > Enforce Territory Access.
+    ensure_territory_access_fields()
 
     frappe.db.commit()

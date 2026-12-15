@@ -126,7 +126,7 @@
             {{ editing?.full_name }} · {{ editing?.name }}
           </p>
           <p v-if="editing?.all_territories" class="text-p-sm text-ink-gray-6">
-            {{ __('This user has Global Access and already sees every territory; selections here only set which territories they manage.') }}
+            {{ __('This user has Global Access and already sees every territory; selections here do not narrow what they can see.') }}
           </p>
           <TextInput v-model="terrSearch" :placeholder="__('Search territory')" />
           <div class="flex items-center justify-between text-p-sm text-ink-gray-6">
@@ -144,15 +144,15 @@
                 @update:model-value="toggle(t.name, $event)"
               />
               <span
-                v-if="t.territory_manager && t.territory_manager !== editing?.name"
+                v-if="t.users?.filter((u) => u !== editing?.name).length"
                 class="ml-6 text-p-xs text-ink-gray-5"
               >
-                {{ __('currently {0}', [t.territory_manager]) }}
+                {{ __('also {0}', [t.users.filter((u) => u !== editing?.name).join(', ')]) }}
               </span>
             </li>
           </ul>
           <p class="text-p-xs text-ink-gray-5">
-            {{ __('A territory has one manager: selecting one held by someone else moves it to this user.') }}
+            {{ __('A territory can be assigned to several users. A user sees the territories assigned here and everything beneath them; with none assigned they see no clients or leads.') }}
           </p>
         </div>
       </template>
