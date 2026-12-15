@@ -9,37 +9,17 @@
         <p class="text-p-base text-ink-gray-6">
           {{
             __(
-              'Manage CRM users by adding or inviting them, and assign roles to control their access and permissions',
+              'Users with CRM access, their roles and territories. Roles are managed in the Frappe User form and territories on CRM Territory; this page only shows them.',
             )
           }}
         </p>
       </div>
-      <div class="flex item-center space-x-2 w-3/12 justify-end">
-        <Dropdown
-          :options="[
-            {
-              label: __('Add Existing User'),
-              onClick: () => (showAddExistingModal = true),
-            },
-            {
-              label: __('Invite New User'),
-              onClick: () => (activeSettingsPage = 'Invite User'),
-            },
-          ]"
-          :button="{
-            label: __('New'),
-            iconLeft: 'plus',
-            variant: 'solid',
-          }"
-          placement="right"
-        />
-      </div>
     </div>
 
     <!-- loading state -->
-    <div v-if="users.loading" class="flex mt-28 justify-between w-full h-full">
+    <div v-if="crmUsers.loading" class="flex mt-28 justify-between w-full h-full">
       <Button
-        :loading="users.loading"
+        :loading="crmUsers.loading"
         variant="ghost"
         class="w-full"
         size="2xl"
@@ -48,19 +28,19 @@
 
     <!-- Empty State -->
     <EmptyState
-      v-if="!users.loading && users.data?.crmUsers?.length == 1"
+      v-if="!crmUsers.loading && !crmUsers.data?.length"
       name="Users"
-      :description="__('Add one to get started.')"
+      :description="__('Grant CRM User or CRM Manager in the Frappe User form.')"
       icon="user"
     />
 
     <!-- Users List -->
     <div
-      v-if="!users.loading && users.data?.crmUsers?.length > 1"
+      v-if="!crmUsers.loading && crmUsers.data?.length"
       class="flex flex-col overflow-hidden"
     >
       <div
-        v-if="users.data?.crmUsers?.length > 10"
+        v-if="crmUsers.data?.length0"
         class="flex items-center gap-2 mb-4 px-2 pt-0.5"
       >
         <TextInput
@@ -80,13 +60,14 @@
         <Select
           v-model="currentRole"
           class="shrink-0"
-          :options="[
-            { label: __('All'), value: 'All' },
-            { label: __('Admin'), value: 'System Manager' },
-            { label: __('Manager'), value: 'Sales Manager' },
-            { label: __('Sales User'), value: 'Sales User' },
-          ]"
+          :options="roleFilterOptions"
         />
+      </div>
+      <div
+        class="flex justify-end gap-6 px-2 pb-1 text-p-sm text-ink-gray-5"
+      >
+        <span class="w-64 text-right">{{ __('Territories') }}</span>
+        <span class="w-56 text-right">{{ __('Roles') }}</span>
       </div>
       <ul class="divide-y divide-outline-elevation-2 overflow-y-auto px-2">
         <template v-for="user in usersList" :key="user.name">
@@ -106,195 +87,73 @@
                 </div>
               </div>
             </div>
-            <div class="flex gap-2 items-center flex-row-reverse">
-              <Dropdown
-                :options="getMoreOptions(user)"
-                :button="{
-                  icon: 'more-horizontal',
-                  onblur: (e) => {
-                    e.stopPropagation()
-                    confirmRemove = false
-                  },
-                }"
-                placement="right"
-              />
-              <Tooltip
-                v-if="isManager() && user.role == 'System Manager'"
-                :text="__('Cannot change role of user with Admin access')"
-              >
-                <Button :label="__('Admin')" icon-left="lucide-shield" />
-              </Tooltip>
-              <Dropdown
-                v-else
-                :options="getDropdownOptions(user)"
-                :button="{
-                  label: roleMap[user.role],
-                  iconRight: 'chevron-down',
-                  iconLeft:
-                    user.role === 'System Manager'
-                      ? 'shield'
-                      : user.role === 'Sales Manager'
-                        ? 'briefcase'
-                        : 'user-check',
-                }"
-                placement="right"
-              />
+            <div class="flex items-center gap-6">
+              <div class="w-64 text-p-sm text-ink-gray-6 text-right">
+                <span v-if="user.all_territories">{{ __('All territories') }}</span>
+                <span v-else-if="user.territories.length">
+                  {{ user.territories.join(', ') }}
+                </span>
+                <span v-else class="text-ink-gray-4">{{ __('No territory') }}</span>
+              </div>
+              <div class="flex w-56 flex-wrap justify-end gap-1">
+                <Badge
+                  v-for="role in user.roles"
+                  :key="role"
+                  :label="roleLabels[role] || role"
+                  variant="subtle"
+                />
+              </div>
             </div>
           </li>
         </template>
-        <!-- Load More Button -->
-        <div
-          v-if="!users.loading && users.hasNextPage"
-          class="flex justify-center"
-        >
-          <Button
-            class="mt-3.5 p-2"
-            :loading="users.loading"
-            :label="__('Load More')"
-            icon-left="lucide-refresh-cw"
-            @click="() => users.next()"
-          />
-        </div>
       </ul>
     </div>
   </div>
-  <AddExistingUserModal
-    v-if="showAddExistingModal"
-    v-model="showAddExistingModal"
-  />
 </template>
 
 <script setup>
-import AddExistingUserModal from '@/components/Modals/AddExistingUserModal.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import { activeSettingsPage } from '@/composables/settings'
-import { usersStore } from '@/stores/users'
-import { DropdownOption } from '@/utils'
-import {
-  Dropdown,
-  Avatar,
-  TextInput,
-  toast,
-  call,
-  Tooltip,
-  Select,
-} from 'frappe-ui'
+import { Avatar, Badge, TextInput, Select, createResource } from 'frappe-ui'
 import { ref, computed, onMounted } from 'vue'
-import { ConfirmDelete } from '../../utils'
 
-const { users, isAdmin, isManager } = usersStore()
+// Read-only: roles and territories are edited in Frappe's own User form and on
+// CRM Territory. The list comes from tender_crm's own endpoint because crm's
+// get_users only knows the Sales roles (see tender_crm/api/crm_users.py).
+const crmUsers = createResource({
+  url: 'tender_crm.api.crm_users.get_crm_users',
+  auto: true,
+  cache: 'tsi-crm-users-roster',
+})
 
-const showAddExistingModal = ref(false)
 const searchRef = ref(null)
 const search = ref('')
 const currentRole = ref('All')
 
-const roleMap = {
+const roleLabels = {
   'System Manager': __('Admin'),
-  'Sales Manager': __('Manager'),
-  'Sales User': __('Sales User'),
+  'CRM Manager': __('CRM Manager'),
+  'CRM User': __('CRM User'),
+  'TSI CRM Global Access': __('Global Access'),
 }
+
+const roleFilterOptions = [
+  { label: __('All'), value: 'All' },
+  ...Object.entries(roleLabels).map(([value, label]) => ({ label, value })),
+]
 
 const usersList = computed(() => {
-  let filteredUsers =
-    users.data?.crmUsers?.filter((user) => user.name !== 'Administrator') || []
-
-  return filteredUsers
+  const q = search.value.toLowerCase()
+  return (crmUsers.data || [])
     .filter(
       (user) =>
-        user.name?.includes(search.value) ||
-        user.full_name?.includes(search.value),
+        user.name?.toLowerCase().includes(q) ||
+        user.full_name?.toLowerCase().includes(q),
     )
-    .filter((user) => {
-      if (currentRole.value === 'All') return true
-      return user.role === currentRole.value
-    })
+    .filter(
+      (user) =>
+        currentRole.value === 'All' || user.roles.includes(currentRole.value),
+    )
 })
-
-const confirmRemove = ref(false)
-
-function getMoreOptions(user) {
-  return [
-    ...ConfirmDelete({
-      onConfirmDelete: () => removeUser(user),
-      isConfirmingDelete: confirmRemove,
-      label: __('Remove'),
-    }),
-  ]
-}
-
-function getDropdownOptions(user) {
-  let options = [
-    {
-      label: __('Admin'),
-      component: () =>
-        DropdownOption({
-          option: __('Admin'),
-          icon: 'shield',
-          selected: user.role === 'System Manager',
-        }),
-      onClick: () => updateRole(user, 'System Manager'),
-      condition: () => isAdmin(),
-    },
-    {
-      label: __('Manager'),
-      component: () =>
-        DropdownOption({
-          option: __('Manager'),
-          icon: 'briefcase',
-          selected: user.role === 'Sales Manager',
-        }),
-      onClick: () => updateRole(user, 'Sales Manager'),
-      condition: () => isAdmin(),
-    },
-    {
-      label: __('Sales User'),
-      component: () =>
-        DropdownOption({
-          option: __('Sales User'),
-          icon: 'user-check',
-          selected: user.role === 'Sales User',
-        }),
-      onClick: () => updateRole(user, 'Sales User'),
-    },
-  ]
-
-  return options.filter((option) => option.condition?.() || true)
-}
-
-function updateRole(user, newRole) {
-  if (user.role === newRole) return
-
-  call('crm.api.user.update_user_role', {
-    user: user.name,
-    new_role: newRole,
-  })
-    .then(() => {
-      toast.success(
-        __('{0} has been granted {1} access', [
-          user.full_name,
-          roleMap[newRole],
-        ]),
-      )
-      users.reload()
-    })
-    .catch((e) => {
-      toast.error(e?.messages?.[0] || __('Something went wrong'))
-    })
-}
-
-function removeUser(user) {
-  call('crm.api.user.remove_crm_roles_from_user', {
-    user: user.name,
-  })
-    .then(() => {
-      toast.success(__('User {0} has been removed', [user.full_name]))
-      users.reload()
-    })
-    .catch((e) => {
-      toast.error(e?.messages?.[0] || __('Something went wrong'))
-    })
-}
 
 onMounted(() => {
   if (searchRef.value) {
