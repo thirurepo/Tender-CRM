@@ -193,8 +193,8 @@
           <span class="tsi-sidebar__user-avatar">{{ initials }}</span>
           <div v-if="!isCollapsed">
             <div class="tsi-sidebar__user-name">{{ user.full_name }}</div>
-            <div class="tsi-sidebar__user-sub">
-              Sales Unit · {{ salesUnit }}
+            <div v-if="territoryLabel" class="tsi-sidebar__user-sub">
+              {{ territoryLabel }}
             </div>
           </div>
         </button>
@@ -279,10 +279,28 @@ const initials = computed(() =>
     .toUpperCase(),
 )
 
-// "Sales Unit" is a new concept (tsi_sales_unit) this design introduces on
-// the Lead/Organization doctypes — there is no per-user sales unit yet, so
-// the chip reads generically until that's decided.
-const salesUnit = computed(() => 'All')
+// The chip under the user's name shows their real CRM territory access, read
+// from the same roster the Settings > Users page uses (shared cache key, so it
+// is one request). A user without roster access gets an error here; that is
+// swallowed and the chip simply stays empty rather than showing a wrong value.
+const MAX_LISTED_TERRITORIES = 2
+const roster = createResource({
+  url: 'tender_crm.api.crm_users.get_crm_users',
+  auto: true,
+  cache: 'tsi-crm-users-roster',
+  onError() {},
+})
+
+const territoryLabel = computed(() => {
+  if (session.user === 'Administrator') return __('All territories')
+  const me = (roster.data || []).find((u) => u.name === session.user)
+  if (!me) return ''
+  if (me.all_territories) return __('All territories')
+  const n = me.territories.length
+  if (!n) return __('No territory')
+  if (n <= MAX_LISTED_TERRITORIES) return me.territories.join(', ')
+  return __('{0} territories', [n])
+})
 
 // Both of these are layout preferences, not data, so they live in the
 // browser. Storage can throw (private mode, blocked site data); when it does
