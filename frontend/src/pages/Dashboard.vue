@@ -1,7 +1,13 @@
 <!--
   The main dashboard: how many clients and leads are active, how many hours were
-  billed, and which clients those hours went to — for the last N days, optionally
-  narrowed to one territory and one owner.
+  billed, and which clients those hours went to — for a calendar period
+  (this/last week, this/last month), optionally narrowed to one territory and
+  one owner.
+
+  The Active clients and Active leads tiles are links: they open the Clients /
+  Leads list pre-filtered with exactly the filters the server counted with
+  (`client_filters` / `lead_filters`), passed as `?filters=<json>` — see
+  ViewControls.getUrlFilters. The counts and the lists therefore cannot drift.
 
   Backed by tender_crm.api.dashboard (get_dashboard_summary / get_filter_options)
   rather than crm.api.dashboard.get_dashboard: the vendor endpoint serves a
@@ -30,9 +36,9 @@
     <div class="dash__filters">
       <label class="dash__control">
         <span>{{ __('Period') }}</span>
-        <select v-model.number="days" class="dash__select">
-          <option v-for="d in DAY_OPTIONS" :key="d" :value="d">
-            {{ __('Last {0} days', [d]) }}
+        <select v-model="period" class="dash__select">
+          <option v-for="p in PERIODS" :key="p.value" :value="p.value">
+            {{ __(p.label) }}
           </option>
         </select>
       </label>
@@ -65,18 +71,26 @@
 
       <template v-else>
         <div class="dash__tiles">
-          <div class="dash__tile">
+          <router-link v-if="clientsLink" :to="clientsLink" class="dash__tile dash__tile--link">
             <div class="dash__tile-label">{{ __('Active clients') }}</div>
             <div class="dash__tile-value">{{ tile(data?.active_clients) }}</div>
+          </router-link>
+          <div v-else class="dash__tile">
+            <div class="dash__tile-label">{{ __('Active clients') }}</div>
+            <div class="dash__tile-value">–</div>
           </div>
-          <div class="dash__tile">
+          <router-link v-if="leadsLink" :to="leadsLink" class="dash__tile dash__tile--link">
             <div class="dash__tile-label">{{ __('Active leads') }}</div>
             <div class="dash__tile-value">{{ tile(data?.active_leads) }}</div>
+          </router-link>
+          <div v-else class="dash__tile">
+            <div class="dash__tile-label">{{ __('Active leads') }}</div>
+            <div class="dash__tile-value">–</div>
           </div>
           <div class="dash__tile">
             <div class="dash__tile-label">
               {{ __('Hours billed') }}
-              <span class="dash__tile-note">{{ __('last {0} days', [days]) }}</span>
+              <span class="dash__tile-note">{{ periodRange }}</span>
             </div>
             <div class="dash__tile-value">{{ tile(data?.total_hours) }}</div>
           </div>
@@ -102,17 +116,24 @@ import { computed, ref, watch } from 'vue'
 import { AxisChart, Button, createResource, usePageMeta } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { formatDate } from '@/utils'
 import LucideRefreshCcw from '~icons/lucide/refresh-ccw'
 
-const DAY_OPTIONS = [7, 14, 30, 60, 90, 180, 365]
-const DEFAULT_DAYS = 30
+// `value` is what tender_crm.api.dashboard.PERIODS understands.
+const PERIODS = [
+  { value: 'this_week', label: 'This week' },
+  { value: 'last_week', label: 'Last week' },
+  { value: 'current_month', label: 'Current month' },
+  { value: 'last_month', label: 'Last month' },
+]
+const DEFAULT_PERIOD = 'current_month'
 
-const days = ref(DEFAULT_DAYS)
+const period = ref(DEFAULT_PERIOD)
 const territory = ref('')
 const user = ref('')
 
 const hasFilters = computed(
-  () => days.value !== DEFAULT_DAYS || Boolean(territory.value || user.value),
+  () => period.value !== DEFAULT_PERIOD || Boolean(territory.value || user.value),
 )
 
 // Territories and users come from the server so the dropdowns only offer values
@@ -127,7 +148,7 @@ const userOptions = computed(() => options.data?.users || [])
 const summary = createResource({
   url: 'tender_crm.api.dashboard.get_dashboard_summary',
   makeParams: () => ({
-    days: days.value,
+    period: period.value,
     territory: territory.value || null,
     user: user.value || null,
   }),
@@ -138,6 +159,22 @@ const data = computed(() => summary.data)
 // A tile reads "–" until the first response, not a misleading 0.
 const tile = (value) => (value === undefined || value === null ? '–' : value)
 
+// "1 Dec – 31 Dec", from the server's resolved dates, so the tile says exactly
+// which days the hours cover.
+const periodRange = computed(() => {
+  const f = data.value?.filters
+  if (!f) return ''
+  const fmt = (d) => formatDate(d, 'D MMM')
+  return `${fmt(f.from_date)} – ${fmt(f.to_date)}`
+})
+
+// The tile opens the list the number was counted from. Null until the first
+// response, when there are no filters to hand over yet.
+const listLink = (name, filters) =>
+  filters ? { name, query: { filters: JSON.stringify(filters) } } : null
+const clientsLink = computed(() => listLink('Organizations', data.value?.client_filters))
+const leadsLink = computed(() => listLink('Leads', data.value?.lead_filters))
+
 const chartConfig = computed(() => {
   const rows = data.value?.billing_hours || []
   if (!rows.length) return null
@@ -145,17 +182,18 @@ const chartConfig = computed(() => {
     data: rows,
     xAxis: { key: 'client', type: 'category', title: __('Client') },
     yAxis: { title: __('Hours') },
-    series: [{ name: 'hours', type: 'bar' }],
+    // showDataLabels prints each client's hours on top of its bar.
+    series: [{ name: 'hours', type: 'bar', showDataLabels: true }],
   }
 })
 
 function clearFilters() {
-  days.value = DEFAULT_DAYS
+  period.value = DEFAULT_PERIOD
   territory.value = ''
   user.value = ''
 }
 
-watch([days, territory, user], () => summary.reload())
+watch([period, territory, user], () => summary.reload())
 
 usePageMeta(() => ({ title: __('CRM Dashboard') }))
 </script>
@@ -208,6 +246,16 @@ usePageMeta(() => ({ title: __('CRM Dashboard') }))
   border: 1px solid var(--tsi-color-divider);
   border-radius: var(--tsi-radius-lg);
   background: var(--tsi-color-neutral-100);
+}
+.dash__tile--link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.dash__tile--link:hover {
+  border-color: var(--tsi-color-accent);
+  background: var(--tsi-color-bg);
 }
 .dash__tile-label {
   font-size: 12px;

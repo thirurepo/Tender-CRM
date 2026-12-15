@@ -465,11 +465,30 @@ watch(updatedPageCount, (value) => {
   updatePageLength(value)
 })
 
+// Filters handed in through the URL (`?filters=<json>`), e.g. by a dashboard
+// tile that opens the list it counts. Applied on top of the view's own filters
+// for this visit only: they are kept out of `view.value.filters`, so they are
+// never written into the user's saved standard view by an unrelated sort or
+// column change.
+function getUrlFilters() {
+  const raw = route.query.filters
+  if (!raw || typeof raw !== 'string') return {}
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : {}
+  } catch {
+    return {}
+  }
+}
+
 function getParams() {
   let _view = getView(route.query.view, route.params.viewType, props.doctype)
   const view_name = _view?.name || ''
   const view_type = _view?.type || route.params.viewType || 'list'
-  const filters = (_view?.filters && JSON.parse(_view.filters)) || {}
+  const viewFilters = (_view?.filters && JSON.parse(_view.filters)) || {}
+  const filters = { ...viewFilters, ...getUrlFilters() }
   const order_by = _view?.order_by || 'modified desc'
   const group_by_field = _view?.group_by_field || 'owner'
   const columns = _view?.columns || ''
@@ -484,7 +503,7 @@ function getParams() {
     label: _view?.label || getViewType().label,
     type: view_type,
     icon: _view?.icon || '',
-    filters: filters,
+    filters: viewFilters,
     order_by: order_by,
     group_by_field: group_by_field,
     column_field: column_field,
@@ -525,7 +544,12 @@ let listResource
 listResource = createResource({
   url: 'crm.api.doc.get_data',
   params: getParams(),
-  cache: [props.doctype, route.query.view, route.params.viewType],
+  cache: [
+    props.doctype,
+    route.query.view,
+    route.params.viewType,
+    route.query.filters,
+  ],
   auto: true,
   onSuccess(data) {
     let cv = getView(route.query.view, route.params.viewType, props.doctype)

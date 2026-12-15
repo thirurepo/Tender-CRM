@@ -1,6 +1,6 @@
 # The numbers behind the Tender CRM main dashboard: active clients, active
 # leads, hours billed, and a per-client billing-hours chart — all filtered by a
-# number of days, a territory and a user.
+# calendar period (this/last week, this/last month), a territory and a user.
 #
 # crm.api.dashboard.get_dashboard is vendor-owned and is built around deals and
 # a stored widget layout; it has no territory filter, no client status and no
@@ -30,16 +30,26 @@
 # leave this function.
 
 import frappe
-from frappe import _
-from frappe.utils import add_days, cint, flt, getdate, nowdate
+from frappe.utils import (
+	add_days,
+	add_months,
+	flt,
+	get_first_day,
+	get_first_day_of_week,
+	get_last_day,
+	getdate,
+	nowdate,
+)
 
 from tender_crm.api.project_account_timesheet import COUNTED_ACTIVITIES
 
 ACTIVE_CLIENT_STATUSES = ("Active Client", "New client - active")
 ACTIVE_LEAD_STATUS_TYPES = ("Open", "Ongoing")
 
-DEFAULT_DAYS = 30
-MAX_DAYS = 366
+# The periods the dropdown offers. Resolved here, not in the browser, so the
+# server's idea of "this week" (and the site's clock) is the only one.
+PERIODS = ("this_week", "last_week", "current_month", "last_month")
+DEFAULT_PERIOD = "current_month"
 
 # Bars on the chart. The rest are folded into the total, not dropped silently:
 # `other_clients` / `other_hours` say what was left out.
@@ -48,19 +58,22 @@ CHART_LIMIT = 15
 
 @frappe.whitelist()
 def get_dashboard_summary(
-	days: int | None = None, territory: str | None = None, user: str | None = None
+	period: str | None = None, territory: str | None = None, user: str | None = None
 ) -> dict:
-	"""Tiles and chart data for the dashboard, for the last `days` days.
+	"""Tiles and chart data for a calendar period.
 
-	`territory` and `user` are optional narrowing filters; empty means
-	everyone. Returns `{filters, active_clients, active_leads, total_hours,
-	billing_hours: [{client, hours}], other_clients, other_hours}`.
+	`period` is one of PERIODS (default current month); `territory` and `user`
+	narrow it, empty meaning everyone. Returns `{filters, active_clients,
+	active_leads, client_filters, lead_filters, total_hours, billing_hours:
+	[{client, hours}], other_clients, other_hours}`. `client_filters` and
+	`lead_filters` are the exact list-view filters behind the two counts, so a
+	tile can open the list it counts without the browser re-deriving them.
 	"""
-	days = min(max(cint(days) or DEFAULT_DAYS, 1), MAX_DAYS)
-	to_date = getdate(nowdate())
-	from_date = getdate(add_days(to_date, -days))
+	period = period if period in PERIODS else DEFAULT_PERIOD
+	from_date, to_date = _period_range(period)
 
-	client_filters = {"tsi_client_status": ["in", ACTIVE_CLIENT_STATUSES]}
+	# Lists, not tuples: these are returned to the browser and put in a URL.
+	client_filters = {"tsi_client_status": ["in", list(ACTIVE_CLIENT_STATUSES)]}
 	lead_filters = {"status": ["in", _active_lead_statuses()]}
 	if territory:
 		client_filters["territory"] = territory
@@ -90,7 +103,7 @@ def get_dashboard_summary(
 	rest = hours[CHART_LIMIT:]
 	return {
 		"filters": {
-			"days": days,
+			"period": period,
 			"from_date": str(from_date),
 			"to_date": str(to_date),
 			"territory": territory or None,
@@ -98,6 +111,8 @@ def get_dashboard_summary(
 		},
 		"active_clients": len(clients),
 		"active_leads": lead_count,
+		"client_filters": client_filters,
+		"lead_filters": lead_filters,
 		"total_hours": flt(sum(r["hours"] for r in hours), 2),
 		"billing_hours": shown,
 		"other_clients": len(rest),
@@ -134,6 +149,21 @@ def get_filter_options() -> dict:
 		else []
 	)
 	return {"territories": territories, "users": users}
+
+
+def _period_range(period: str):
+	"""(from_date, to_date) for one of PERIODS, as dates, inclusive."""
+	today = getdate(nowdate())
+	if period == "this_week":
+		start = getdate(get_first_day_of_week(today))
+		return start, add_days(start, 6)
+	if period == "last_week":
+		start = add_days(getdate(get_first_day_of_week(today)), -7)
+		return start, add_days(start, 6)
+	if period == "last_month":
+		start = get_first_day(add_months(today, -1))
+		return start, get_last_day(start)
+	return get_first_day(today), get_last_day(today)
 
 
 def _active_lead_statuses() -> list[str]:
