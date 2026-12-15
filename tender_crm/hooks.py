@@ -252,6 +252,12 @@ on_login = "tender_crm.crm_overrides.default_app.on_login"
 # The CRM Lead handlers are unconditional — they exist to keep two fields
 # accurate, not to implement a switchable integration.
 doc_events = {
+    "Flexi Timesheet": {
+        # Keeps Project Account's Timesheet Hours live: only the accounts the
+        # timesheet touches are recomputed. The hourly scheduler job is the net.
+        "on_update": "tender_crm.project_account_hours.refresh_for_timesheet",
+        "after_delete": "tender_crm.project_account_hours.refresh_for_timesheet",
+    },
     "User": {
         # Keeps CRM Manager / CRM User in step with crm's Sales Manager / Sales
         # User, so adding a user in the CRM Users screen (which assigns only the
@@ -390,8 +396,9 @@ has_permission = {
 
 # Scheduler
 # ---------
-# Refreshes Project Account's Timesheet Hours column from Flexi Timesheet, which
-# also drives the list's default "most recently worked" order.
+# Safety net for Project Account's Timesheet Hours column. The live refresh is
+# the Flexi Timesheet doc_events above; this repairs anything that bypassed them
+# (imports, bulk SQL, a handler that failed).
 scheduler_events = {
     "hourly": ["tender_crm.project_account_hours.refresh_timesheet_hours"],
 }
