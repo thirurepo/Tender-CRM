@@ -64,47 +64,47 @@
         />
       </div>
       <div
-        class="flex justify-end gap-6 px-2 pb-1 text-p-sm text-ink-gray-5"
+        class="grid grid-cols-[minmax(0,1fr)_14rem_13rem_4rem] items-center gap-4 px-2 pb-1 text-p-sm text-ink-gray-5"
       >
-        <span class="w-64 text-right">{{ __('Territories') }}</span>
-        <span class="w-56 text-right">{{ __('Roles') }}</span>
-        <span class="w-16" />
+        <span>{{ __('User') }}</span>
+        <span>{{ __('Territories') }}</span>
+        <span>{{ __('Roles') }}</span>
+        <span />
       </div>
-      <ul class="divide-y divide-outline-elevation-2 overflow-y-auto px-2">
+      <ul class="divide-y divide-outline-elevation-2 overflow-y-auto overflow-x-hidden px-2">
         <template v-for="user in usersList" :key="user.name">
-          <li class="flex items-center justify-between py-2">
-            <div class="flex items-center">
+          <li class="grid grid-cols-[minmax(0,1fr)_14rem_13rem_4rem] items-center gap-4 py-2">
+            <div class="flex min-w-0 items-center">
               <Avatar
                 :image="user.user_image"
                 :label="user.full_name"
                 size="xl"
               />
-              <div class="flex flex-col ml-3">
+              <div class="ml-3 flex min-w-0 flex-col">
                 <div class="flex items-center text-p-base text-ink-gray-8">
                   {{ user.full_name }}
                 </div>
-                <div class="text-p-sm text-ink-gray-5">
+                <div class="truncate text-p-sm text-ink-gray-5">
                   {{ user.name }}
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-6">
-              <div class="w-64 text-p-sm text-ink-gray-6 text-right">
+            <div class="min-w-0 text-p-sm text-ink-gray-6">
                 <span v-if="user.all_territories">{{ __('All territories') }}</span>
                 <span v-else-if="user.territories.length">
                   {{ user.territories.join(', ') }}
                 </span>
                 <span v-else class="text-ink-gray-4">{{ __('No territory') }}</span>
-              </div>
-              <div class="flex w-56 flex-wrap justify-end gap-1">
+            </div>
+            <div class="flex flex-wrap gap-1">
                 <Badge
                   v-for="role in user.roles"
                   :key="role"
                   :label="roleLabels[role] || role"
                   variant="subtle"
                 />
-              </div>
-              <div class="w-16 flex justify-end">
+            </div>
+            <div class="flex justify-end">
                 <Button
                   v-if="canEdit"
                   size="sm"
@@ -112,7 +112,6 @@
                   :label="__('Edit')"
                   @click="openEditor(user)"
                 />
-              </div>
             </div>
           </li>
         </template>
