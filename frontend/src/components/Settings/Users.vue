@@ -9,7 +9,7 @@
         <p class="text-p-base text-ink-gray-6">
           {{
             __(
-              'Users with CRM access, their roles and territories. Roles are managed in the Frappe User form and territories on CRM Territory; this page only shows them.',
+              'Users with CRM access, their roles and territories. Roles are managed in the Frappe User form. Use Edit to enable or disable any number of territories for a user.',
             )
           }}
         </p>
@@ -68,6 +68,7 @@
       >
         <span class="w-64 text-right">{{ __('Territories') }}</span>
         <span class="w-56 text-right">{{ __('Roles') }}</span>
+        <span class="w-16" />
       </div>
       <ul class="divide-y divide-outline-elevation-2 overflow-y-auto px-2">
         <template v-for="user in usersList" :key="user.name">
@@ -103,21 +104,85 @@
                   variant="subtle"
                 />
               </div>
+              <div class="w-16 flex justify-end">
+                <Button
+                  v-if="canEdit"
+                  size="sm"
+                  variant="subtle"
+                  :label="__('Edit')"
+                  @click="openEditor(user)"
+                />
+              </div>
             </div>
           </li>
         </template>
       </ul>
     </div>
+
+    <!-- Territory editor -->
+    <Dialog v-model="showEditor" :options="{ title: __('Territories'), size: 'lg' }">
+      <template #body-content>
+        <div class="flex flex-col gap-3">
+          <p class="text-p-sm text-ink-gray-6">
+            {{ editing?.full_name }} · {{ editing?.name }}
+          </p>
+          <p v-if="editing?.all_territories" class="text-p-sm text-ink-gray-6">
+            {{ __('This user has Global Access and already sees every territory; selections here only set which territories they manage.') }}
+          </p>
+          <TextInput v-model="terrSearch" :placeholder="__('Search territory')" />
+          <div class="flex items-center justify-between text-p-sm text-ink-gray-6">
+            <span>{{ __('{0} selected', [selected.size]) }}</span>
+            <span class="flex gap-3">
+              <button class="hover:underline" @click="selectAll">{{ __('Select all') }}</button>
+              <button class="hover:underline" @click="selected = new Set()">{{ __('Clear') }}</button>
+            </span>
+          </div>
+          <ul class="max-h-80 overflow-y-auto divide-y divide-outline-elevation-2">
+            <li v-for="t in visibleTerritories" :key="t.name" class="py-1.5">
+              <Checkbox
+                :model-value="selected.has(t.name)"
+                :label="t.name"
+                @update:model-value="toggle(t.name, $event)"
+              />
+              <span
+                v-if="t.territory_manager && t.territory_manager !== editing?.name"
+                class="ml-6 text-p-xs text-ink-gray-5"
+              >
+                {{ __('currently {0}', [t.territory_manager]) }}
+              </span>
+            </li>
+          </ul>
+          <p class="text-p-xs text-ink-gray-5">
+            {{ __('A territory has one manager: selecting one held by someone else moves it to this user.') }}
+          </p>
+        </div>
+      </template>
+      <template #actions>
+        <Button variant="solid" class="w-full" :loading="saving" :label="__('Save')" @click="save" />
+      </template>
+    </Dialog>
   </div>
 </template>
 
 <script setup>
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import { Avatar, Badge, TextInput, Select, createResource } from 'frappe-ui'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  TextInput,
+  Select,
+  createResource,
+  call,
+  toast,
+} from 'frappe-ui'
+import { sessionStore } from '@/stores/session'
 import { ref, computed, onMounted } from 'vue'
 
-// Read-only: roles and territories are edited in Frappe's own User form and on
-// CRM Territory. The list comes from tender_crm's own endpoint because crm's
+// Roles are edited in Frappe's own User form; territories are edited here via
+// tender_crm.api.crm_users.set_user_territories. The list comes from tender_crm's own endpoint because crm's
 // get_users only knows the Sales roles (see tender_crm/api/crm_users.py).
 const crmUsers = createResource({
   url: 'tender_crm.api.crm_users.get_crm_users',
@@ -154,6 +219,66 @@ const usersList = computed(() => {
         currentRole.value === 'All' || user.roles.includes(currentRole.value),
     )
 })
+
+// --- Territory editor -------------------------------------------------------
+// Only CRM Manager / System Manager may write; the server enforces it too, the
+// button is hidden for everyone else so it is not a dead end.
+const { user: sessionUser } = sessionStore()
+const canEdit = computed(() => {
+  if (sessionUser === 'Administrator') return true
+  const me = (crmUsers.data || []).find((u) => u.name === sessionUser)
+  return !!me?.roles.some((r) => r === 'System Manager' || r === 'CRM Manager')
+})
+
+const territories = createResource({
+  url: 'tender_crm.api.crm_users.get_assignable_territories',
+})
+
+const showEditor = ref(false)
+const editing = ref(null)
+const selected = ref(new Set())
+const terrSearch = ref('')
+const saving = ref(false)
+
+const visibleTerritories = computed(() => {
+  const q = terrSearch.value.toLowerCase()
+  return (territories.data || []).filter((t) => t.name.toLowerCase().includes(q))
+})
+
+function openEditor(user) {
+  editing.value = user
+  selected.value = new Set(user.territories)
+  terrSearch.value = ''
+  territories.fetch()
+  showEditor.value = true
+}
+
+function toggle(name, on) {
+  const next = new Set(selected.value)
+  on ? next.add(name) : next.delete(name)
+  selected.value = next
+}
+
+function selectAll() {
+  selected.value = new Set((territories.data || []).map((t) => t.name))
+}
+
+async function save() {
+  saving.value = true
+  try {
+    await call('tender_crm.api.crm_users.set_user_territories', {
+      user: editing.value.name,
+      territories: [...selected.value],
+    })
+    toast.success(__('Territories updated'))
+    showEditor.value = false
+    crmUsers.reload()
+  } catch (e) {
+    toast.error(e?.messages?.[0] || e?.message || __('Could not save territories'))
+  } finally {
+    saving.value = false
+  }
+}
 
 onMounted(() => {
   if (searchRef.value) {
