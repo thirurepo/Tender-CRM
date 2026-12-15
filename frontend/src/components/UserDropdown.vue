@@ -69,10 +69,17 @@ defineProps({
 })
 
 const { settings, brand } = getSettings()
-const { logout } = sessionStore()
+const { logout, user: sessionUser } = sessionStore()
 const { getUser } = usersStore()
 
 const user = computed(() => getUser() || {})
+
+// Settings and the Apps switcher are admin tooling. Only the built-in
+// Administrator account sees them; every other user (including System
+// Managers) gets the rest of the menu. Hiding is UI-level only — the
+// underlying permissions are still enforced server-side.
+const ADMIN_ONLY_ITEMS = ['settings', 'app_selector']
+const isAdministrator = computed(() => sessionUser.value === 'Administrator')
 
 const apps = createResource({
   url: 'frappe.apps.get_apps',
@@ -96,6 +103,12 @@ const dropdownItems = computed(() => {
 
   items.forEach((item) => {
     if (item.hidden) return
+    if (
+      !isAdministrator.value &&
+      item.is_standard &&
+      ADMIN_ONLY_ITEMS.includes(item.name1)
+    )
+      return
     if (item.type !== 'Separator') {
       _dropdownItems[_dropdownItems.length - 1].items.push(
         dropdownItemObj(item),
