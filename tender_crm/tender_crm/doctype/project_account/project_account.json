@@ -85,7 +85,7 @@
    "precision": "2"
   },
   {
-   "description": "Hours logged against this Account + Project in Flexi Timesheet (all time). Refreshed hourly by tender_crm.project_account_hours; read-only.",
+   "description": "Hours logged against this Account + Project in Flexi Timesheet on the most recent day any were logged (today, when worked today). Refreshed hourly by tender_crm.project_account_hours; read-only.",
    "fieldname": "timesheet_hours",
    "fieldtype": "Float",
    "in_list_view": 1,
