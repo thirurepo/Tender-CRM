@@ -78,7 +78,21 @@ const props = defineProps({
   filters: { type: [Array, Object, String], default: () => [] },
   modelValue: { type: String, default: '' },
   hideMe: { type: Boolean, default: false },
+  // The list the control is filtering. Project Accounts scopes its Organization
+  // and Account dropdowns to the user's own visible accounts.
+  parentDoctype: { type: String, default: '' },
 })
+
+const scopedToProjectAccounts = computed(
+  () =>
+    props.parentDoctype === 'Project Account' &&
+    ['CRM Organization', 'Customer'].includes(props.doctype),
+)
+const searchUrl = computed(() =>
+  scopedToProjectAccounts.value
+    ? 'tender_crm.api.project_account_filters.search_link'
+    : 'frappe.desk.search.search_link',
+)
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
@@ -130,8 +144,8 @@ watchDebounced(
 )
 
 const options = createResource({
-  url: 'frappe.desk.search.search_link',
-  cache: [props.doctype, text.value, props.hideMe, props.filters],
+  url: searchUrl.value,
+  cache: [props.parentDoctype, props.doctype, text.value, props.hideMe, props.filters],
   method: 'POST',
   params: {
     txt: text.value,

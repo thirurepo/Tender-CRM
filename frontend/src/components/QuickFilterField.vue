@@ -19,6 +19,7 @@
     v-else-if="filter.fieldtype === 'Link'"
     :value="filter.value"
     :doctype="filter.options"
+    :parent-doctype="doctype"
     :placeholder="filter.label"
     @change="(data) => updateFilter(filter, data)"
   />
@@ -52,6 +53,7 @@ import { reactive, watch } from 'vue'
 
 const props = defineProps({
   filter: { type: Object, required: true },
+  doctype: { type: String, default: '' },
 })
 
 const filter = reactive(props.filter)

@@ -70,3 +70,7 @@ tender_crm.patches.add_client_follow_up_fields
 # enforcement on are deliberate, separately confirmed steps (territory_backfill.py,
 # Tender CRM Settings > Enforce Territory Access), never part of a migrate.
 tender_crm.patches.add_territory_access_fields
+
+# Project Account Timesheet Hours column: fields come from the doctype JSON
+# (synced before patches); this fills the first values.
+tender_crm.patches.backfill_project_account_timesheet_hours

@@ -388,6 +388,15 @@ has_permission = {
 # (api/project_account_activities.py) is registered by its decorator.
 
 
+# Scheduler
+# ---------
+# Refreshes Project Account's Timesheet Hours column from Flexi Timesheet, which
+# also drives the list's default "most recently worked" order.
+scheduler_events = {
+    "hourly": ["tender_crm.project_account_hours.refresh_timesheet_hours"],
+}
+
+
 # Read APIs
 # ---------
 # Also deliberately absent. tender_crm/api/ holds the app's whitelisted read
