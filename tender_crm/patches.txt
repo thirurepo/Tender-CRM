@@ -74,3 +74,7 @@ tender_crm.patches.add_territory_access_fields
 # Project Account Timesheet Hours column: fields come from the doctype JSON
 # (synced before patches); this fills the first values.
 tender_crm.patches.backfill_project_account_timesheet_hours
+
+# CRM Cron Job records for the jobs in cron_registry.py. The scheduler no longer
+# runs them directly, so this must exist or the hourly refresh stops.
+tender_crm.patches.seed_crm_cron_jobs

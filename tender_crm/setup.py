@@ -1014,3 +1014,21 @@ def configure_ticket_email_intake():
         return
 
     frappe.db.set_value("Email Account", account, "append_to", "Ticket")
+
+
+def seed_cron_jobs():
+    """Create a CRM Cron Job record for every job in cron_registry.JOBS.
+
+    Creating a missing record is always safe, so this runs on every migrate. An
+    existing job is left strictly alone: its enabled flag and schedule belong to
+    whoever manages it in the UI, and re-applying the registry's defaults would
+    silently undo that.
+    """
+    from tender_crm.cron_registry import JOBS
+
+    for spec in JOBS:
+        if frappe.db.exists("CRM Cron Job", spec["job_name"]):
+            continue
+        frappe.get_doc({"doctype": "CRM Cron Job", "enabled": 1, **spec}).insert(
+            ignore_permissions=True
+        )
