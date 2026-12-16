@@ -88,10 +88,14 @@ const scopedToProjectAccounts = computed(
     props.parentDoctype === 'Project Account' &&
     ['CRM Organization', 'Customer'].includes(props.doctype),
 )
+// "Flexi Project" is not a real doctype: it is the sentinel Field.vue uses to
+// get a dropdown of project names from Flexi Hours.
 const searchUrl = computed(() =>
-  scopedToProjectAccounts.value
-    ? 'tender_crm.api.project_account_filters.search_link'
-    : 'frappe.desk.search.search_link',
+  props.doctype === 'Flexi Project'
+    ? 'tender_crm.api.project_account_filters.search_flexi_projects'
+    : scopedToProjectAccounts.value
+      ? 'tender_crm.api.project_account_filters.search_link'
+      : 'frappe.desk.search.search_link',
 )
 
 const emit = defineEmits(['update:modelValue', 'change'])
