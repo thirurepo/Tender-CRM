@@ -1,7 +1,7 @@
 # The CRM background jobs this app owns, as data.
 #
 # To add a job: write the function, add one entry here, and run `bench migrate`
-# (seed_cron_jobs creates the CRM Cron Job record). Nothing else needs wiring —
+# (the after_migrate hook runs seed_cron_jobs, which creates the CRM Cron Job record). Nothing else needs wiring —
 # the single scheduler entry in hooks.py dispatches every job listed here.
 #
 # Jobs are hard-coded rather than free-text in the UI so nobody can point the
@@ -24,6 +24,16 @@ JOBS = [
         "description": (
             "Recomputes Timesheet Hours and Last Timesheet Date on every Project Account. "
             "Safety net for the live refresh on Flexi Timesheet save (imports, bulk SQL)."
+        ),
+        "frequency": "Hourly",
+    },
+    {
+        "job_name": "Billing Problem Client Email",
+        "method": "tender_crm.billing_problem_alert.cron_billing_problem_client_email",
+        "description": (
+            "Emails a client's account owner, follow-up owner, territory CRM members and developers "
+            "when its status changes to Billing Problem - Stop Work. The first run only records "
+            "current statuses and sends nothing."
         ),
         "frequency": "Hourly",
     },

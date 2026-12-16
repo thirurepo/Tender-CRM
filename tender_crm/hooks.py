@@ -425,3 +425,7 @@ scheduler_events = {
 # the patches, which is what covers an existing site; this is only so that a
 # newly installed site does not have to wait for the next migrate.
 after_install = "tender_crm.install.after_install"
+
+# Creates any CRM Cron Job a newly added cron_registry entry needs. Missing records
+# only, so it is safe on every migrate and never touches an existing job's schedule.
+after_migrate = ["tender_crm.setup.seed_cron_jobs"]
