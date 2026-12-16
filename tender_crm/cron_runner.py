@@ -21,6 +21,13 @@ from frappe.utils import add_to_date, flt, now_datetime
 JOB = "CRM Cron Job"
 LOG = "CRM Cron Log"
 
+# Every CRM cron job runs as this user, whoever queued it (the scheduler, or a
+# person pressing Run Now), so documents a job creates or changes — Notification
+# Logs, emails, field updates — are owned by one known service account and the
+# audit trail does not depend on who clicked. Who actually queued a manual run is
+# kept on the log (Triggered By).
+RUN_AS_USER = "erp@tendersoftware.in"
+
 # Longest a single job may run before the worker kills it, and therefore the
 # longest a "Running" log is trusted before the job may be started again.
 JOB_TIMEOUT = 1800
@@ -115,6 +122,13 @@ def enqueue_job(job_name, trigger="Scheduler"):
 
 def run_job(job_name, trigger="Scheduler", triggered_by=None):
     """Run one job now, recording the run. Never raises: failure goes in the log."""
+    # Refuse rather than quietly fall back to another user: a job running as the
+    # wrong account is worse than one that does not run, and the failure is loud.
+    if not frappe.db.get_value("User", RUN_AS_USER, "enabled"):
+        frappe.throw(_("CRM cron jobs run as {0}, which is missing or disabled.").format(RUN_AS_USER))
+    triggered_by = RUN_AS_USER if trigger == "Scheduler" else (triggered_by or frappe.session.user)
+    frappe.set_user(RUN_AS_USER)
+
     job = frappe.get_doc(JOB, job_name)
     log = frappe.get_doc(
         {
@@ -123,7 +137,7 @@ def run_job(job_name, trigger="Scheduler", triggered_by=None):
             "status": "Running",
             "trigger": trigger,
             "started_at": now_datetime(),
-            "triggered_by": triggered_by or frappe.session.user,
+            "triggered_by": triggered_by,
         }
     ).insert(ignore_permissions=True)
     frappe.db.set_value(JOB, job_name, "last_status", "Running", update_modified=False)
