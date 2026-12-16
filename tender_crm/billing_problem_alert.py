@@ -23,10 +23,15 @@
 # ancestor), and the developers listed on the client.
 
 import frappe
-from frappe.utils import escape_html, get_url
+from frappe.utils import add_days, escape_html, get_url, today
+
+from tender_crm.api.project_account_timesheet import COUNTED_ACTIVITIES
 
 STATUS = "Billing Problem - Stop Work"
 SNAPSHOT = "Client Status Snapshot"
+# A developer who last logged hours on the client longer ago than this is no
+# longer working on it, so is not told. Moved off a project, left the company, etc.
+DEVELOPER_WINDOW_DAYS = 90
 CRM_ROLES = ("CRM User", "CRM Manager", "Sales User", "Sales Manager")
 
 
@@ -93,12 +98,14 @@ def _record(clients, snapshot, skip=()):
 def _recipients(client):
     users = {client.tsi_account_owner, client.tsi_follow_up_owner}
     users |= _territory_members(client.territory)
-    developers = frappe.get_all(
-        "TSI Client Developer",
-        filters={"parent": client.name, "parenttype": "CRM Organization"},
-        fields=["developer", "email"],
+    users |= set(
+        frappe.get_all(
+            "TSI Client Developer",
+            filters={"parent": client.name, "parenttype": "CRM Organization"},
+            pluck="developer",
+        )
     )
-    users |= {d.developer for d in developers}
+    users |= _timesheet_developers(client.name)
 
     enabled = frappe.get_all(
         "User",
@@ -106,10 +113,43 @@ def _recipients(client):
         fields=["name", "email"],
     )
     emails = {u.email.strip().lower() for u in enabled if u.email}
-    # A developer row may carry an address for someone with no enabled User; they
-    # get the email but, having no User, no Notification Log / Teams message.
-    emails |= {d.email.strip().lower() for d in developers if d.email}
     return sorted(emails), sorted(u.name for u in enabled)
+
+
+def _timesheet_developers(client_name):
+    """User ids of active staff who recently logged hours on the client's accounts.
+
+    Client -> Project Account -> Flexi Hours (matched on account + project, as in
+    project_account_hours.py) -> Flexi Timesheet -> Employee / Gig Resource ->
+    user. Support Resources have no user, so they cannot be notified.
+    """
+    people = frappe.db.sql(
+        """
+        SELECT DISTINCT ts.employee_doctype, ts.employee
+        FROM `tabProject Account` pa
+        INNER JOIN `tabFlexi Hours` fh ON fh.company = pa.account AND fh.project = pa.project
+        INNER JOIN `tabFlexi Timesheet` ts ON ts.name = fh.parent AND fh.parenttype = 'Flexi Timesheet'
+        WHERE pa.organization = %(client)s
+          AND fh.activity IN %(activities)s
+          AND ts.date >= %(since)s
+          AND ts.employee_doctype IN ('Employee', 'Gig Resource')
+        """,
+        {
+            "client": client_name,
+            "activities": COUNTED_ACTIVITIES,
+            "since": add_days(today(), -DEVELOPER_WINDOW_DAYS),
+        },
+    )
+    users = set()
+    for doctype in ("Employee", "Gig Resource"):
+        names = [name for dt, name in people if dt == doctype]
+        if names:
+            users |= set(
+                frappe.get_all(
+                    doctype, filters={"name": ("in", names), "status": "Active"}, pluck="user_id"
+                )
+            )
+    return users
 
 
 def _territory_members(territory):
