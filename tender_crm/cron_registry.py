@@ -32,10 +32,10 @@ JOBS = [
         "method": "tender_crm.billing_problem_alert.cron_billing_problem_client_email",
         "description": (
             "Emails a client's account owner, follow-up owner, territory CRM members and developers "
-            "when its status changes to Billing Problem - Stop Work. The first run only records "
-            "current statuses and sends nothing."
+            "when its status changes to Billing Problem - Stop Work, and sends each user a Teams "
+            "message via a Notification Log. The first run only records current statuses and sends nothing."
         ),
-        "frequency": "Hourly",
+        "frequency": "Every Minute",
     },
     {
         "job_name": "Clear CRM Cron Logs",
