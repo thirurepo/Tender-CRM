@@ -111,7 +111,9 @@ def enqueue_job(job_name, trigger="Scheduler"):
         timeout=JOB_TIMEOUT,
         job_id=f"crm_cron::{frappe.local.site}::{job_name}",
         deduplicate=True,
-        job_name=job_name,
+        # Not `job_name`: frappe.enqueue takes that keyword for itself (the RQ job's
+        # label) and would swallow it instead of passing it to run_job.
+        cron_job=job_name,
         trigger=trigger,
         triggered_by=frappe.session.user,
     )
@@ -120,8 +122,9 @@ def enqueue_job(job_name, trigger="Scheduler"):
 # --- Execution -------------------------------------------------------------
 
 
-def run_job(job_name, trigger="Scheduler", triggered_by=None):
-    """Run one job now, recording the run. Never raises: failure goes in the log."""
+def run_job(cron_job, trigger="Scheduler", triggered_by=None):
+    """Run one job now, recording the run. A job's own failure goes in the log."""
+    job_name = cron_job
     # Refuse rather than quietly fall back to another user: a job running as the
     # wrong account is worse than one that does not run, and the failure is loud.
     if not frappe.db.get_value("User", RUN_AS_USER, "enabled"):
