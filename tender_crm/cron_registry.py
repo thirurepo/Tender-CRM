@@ -38,6 +38,17 @@ JOBS = [
         "frequency": "Every Minute",
     },
     {
+        "job_name": "Client Status Active to Inactive",
+        "method": "tender_crm.client_status_sync.cron_client_status_active_to_inactive",
+        "description": (
+            "Checks the previous day's Flexi Timesheet. Clients with billing hours are marked "
+            "Active Client; Active and Inactive clients with none are marked Inactive Client, "
+            "with a comment on the client. Skipped when nobody logged hours that day."
+        ),
+        "frequency": "Daily",
+        "run_at_time": "06:00:00",
+    },
+    {
         "job_name": "Clear CRM Cron Logs",
         "method": "tender_crm.cron_runner.clear_old_logs",
         "description": "Deletes finished CRM Cron Log rows older than 60 days so run history stays bounded.",
