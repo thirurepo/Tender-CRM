@@ -396,11 +396,13 @@ has_permission = {
 
 # Scheduler
 # ---------
-# Safety net for Project Account's Timesheet Hours column. The live refresh is
-# the Flexi Timesheet doc_events above; this repairs anything that bypassed them
-# (imports, bulk SQL, a handler that failed).
+# One entry for every CRM job. `dispatch` runs each minute and starts whichever
+# CRM Cron Job records are enabled and due, logging each run to CRM Cron Log. The
+# jobs themselves (e.g. the Project Account Timesheet Hours safety net, which
+# repairs what the Flexi Timesheet doc_events above miss) are listed in
+# tender_crm/cron_registry.py. Add jobs there, not here.
 scheduler_events = {
-    "hourly": ["tender_crm.project_account_hours.refresh_timesheet_hours"],
+    "cron": {"* * * * *": ["tender_crm.cron_runner.dispatch"]},
 }
 
 
@@ -423,3 +425,7 @@ scheduler_events = {
 # the patches, which is what covers an existing site; this is only so that a
 # newly installed site does not have to wait for the next migrate.
 after_install = "tender_crm.install.after_install"
+
+# Creates any CRM Cron Job a newly added cron_registry entry needs. Missing records
+# only, so it is safe on every migrate and never touches an existing job's schedule.
+after_migrate = ["tender_crm.setup.seed_cron_jobs"]

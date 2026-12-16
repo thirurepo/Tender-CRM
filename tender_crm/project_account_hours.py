@@ -36,11 +36,11 @@ def refresh_timesheet_hours(pairs=None):
 	if not (
 		frappe.db.table_exists("Flexi Timesheet") and frappe.db.table_exists("Flexi Hours")
 	):
-		return
+		return {"processed": 0, "skipped": "Flexi Timesheet not installed"}
 
 	pairs = sorted({(a, p) for a, p in (pairs or []) if a and p}) if pairs is not None else None
 	if pairs is not None and not pairs:
-		return
+		return {"processed": 0, "updated": 0}
 
 	params = {"activities": COUNTED_ACTIVITIES}
 	pair_sql = ""
@@ -74,6 +74,7 @@ def refresh_timesheet_hours(pairs=None):
 
 	filters = {"account": ["in", [a for a, _p in pairs]]} if pairs is not None else {}
 	wanted = set(pairs) if pairs is not None else None
+	checked = updated = 0
 	for pa in frappe.get_all(
 		"Project Account",
 		filters=filters,
@@ -82,6 +83,7 @@ def refresh_timesheet_hours(pairs=None):
 	):
 		if wanted is not None and (pa.account, pa.project) not in wanted:
 			continue
+		checked += 1
 		row = totals.get((pa.account, pa.project))
 		hours = flt(row.hours, 2) if row else 0.0
 		last_date = row.last_date if row else None
@@ -93,6 +95,10 @@ def refresh_timesheet_hours(pairs=None):
 			{"timesheet_hours": hours, "last_timesheet_date": last_date},
 			update_modified=False,
 		)
+		updated += 1
+
+	# Returned for CRM Cron Log; the doc-event caller ignores it.
+	return {"processed": checked, "updated": updated}
 
 
 def refresh_for_timesheet(doc, method=None):

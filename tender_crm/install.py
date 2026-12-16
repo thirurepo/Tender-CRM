@@ -39,6 +39,7 @@ from tender_crm.setup import (
     ensure_territory_geo_form_scripts,
     ensure_ticket_side_panel_layouts,
     seed_client_status_tracking,
+    seed_cron_jobs,
     seed_settings,
     seed_ticket_settings,
 )
@@ -109,5 +110,9 @@ def after_install():
     # Territory access control. Only the fields: enforcement stays off until an
     # administrator ticks Tender CRM Settings > Enforce Territory Access.
     ensure_territory_access_fields()
+
+    # CRM Cron Jobs: the scheduler's only entry point reads these records, so a
+    # fresh site needs them or the hourly Project Account refresh never runs.
+    seed_cron_jobs()
 
     frappe.db.commit()
