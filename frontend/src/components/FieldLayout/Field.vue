@@ -504,6 +504,21 @@ const field = computed(() => {
     }
   }
 
+  // Project Account.project is free text in the database (it must match Flexi
+  // Hours.project, also free text). Render it as a dropdown of the projects Flexi
+  // Hours already holds for the chosen Account so spelling always matches. The
+  // "Create New" footer keeps what was typed, so a project with no hours yet can
+  // still be entered.
+  if (doctype === 'Project Account' && field.fieldname === 'project') {
+    field.fieldtype = 'Link'
+    field.options = 'Flexi Project'
+    field.link_filters = JSON.stringify({ account: data.value?.account || '' })
+    field.create = (value, close) => {
+      if (value) fieldChange(value, field)
+      close()
+    }
+  }
+
   if (field.fieldtype === 'Link' && field.options === 'User') {
     field.fieldtype = 'User'
     field.link_filters = JSON.stringify({
